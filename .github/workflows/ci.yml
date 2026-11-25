@@ -1,0 +1,69 @@
+# Integració contínua (HUG-03).
+# S'executa a cada pull request cap a dev o main i a cada push a aquestes branques.
+# La protecció de les branques exigeix que els tres jobs (client, servidor, docker-compose) passin.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+# Si arriba un push nou a la mateixa branca o PR, s'atura l'execució anterior
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Instal·lar dependències
+        run: npm ci
+      # Sense --fix: a la CI el lint ha de fallar si hi ha errors, no arreglar-los en silenci
+      - name: Lint (oxlint)
+        run: npx oxlint .
+      - name: Lint (ESLint)
+        run: npx eslint .
+      - name: Build
+        run: npm run build
+
+  servidor:
+    name: servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Instal·lar dependències
+        run: npm ci
+      - name: Sintaxi de tots els fitxers .js del servidor
+        run: find . -name '*.js' -not -path './node_modules/*' -not -path './client/*' -print0 | xargs -0 -n1 node --check
+      # Quan el servidor tingui ESLint (MIG-01), aquest pas l'executarà sense haver de tocar la CI
+      - name: Lint (si el servidor en té)
+        run: npm run lint --if-present
+
+  docker-compose:
+    name: docker-compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar docker-compose.yml amb les variables de .env.example
+        run: docker compose --env-file .env.example config --quiet
