@@ -76,14 +76,36 @@ io.on('connection', (socket) => {
         // Guardamos el jugador en el Map
         jugadores.set(socket.id, jugador);
 
+        // Enviamos al jugador la lista de todos los jugadores registrados
+    socket.emit(EVENTOS.LISTA_JUGADORES, Array.from(jugadores.values()));
+        
+        // Avisamos a los demás jugadores de que alguien acaba de entrar
+        for (const [id] of jugadores) {
+            if (id !== socket.id) {
+                io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
+            }
+        }
         console.log('Jugador registrado:', jugador);
     });
 
     //Detectamos cunado un jugador pierde la conexion
     socket.on('disconnect', () => {
-        console.log('Jugador desconectado:', socket.id);
 
-        //Avisamos a todos los clientes de quien se ha desconectado
-        io.emit('jugadorDesconectado', socket.id);
+        // Comprobamos si el jugador estaba registrado
+        const jugador = jugadores.get(socket.id);
+
+        if (!jugador) {
+            return;
+        }
+
+        // Eliminamos al jugador del Map
+        jugadores.delete(socket.id);
+
+        console.log('Jugador desconectado:', jugador);
+
+        // Avisamos a los demás jugadores de que ha salido
+        for (const [id] of jugadores) {
+            io.to(id).emit(EVENTOS.JUGADOR_DESCONECTADO, socket.id);
+        }
     });
 })
