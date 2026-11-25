@@ -1,5 +1,7 @@
 # CasinoPlaza
 
+[![CI](https://github.com/inspedralbes/tr1-daw-equip2/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/inspedralbes/tr1-daw-equip2/actions/workflows/ci.yml)
+
 Casino social en 2D. Cada jugador mou el seu avatar pel casino, s'asseu a les taules i parla per vídeo amb els qui hi juguen. És el projecte «Pixel Plaza» de DAW-Servidor: Vue 3 + Pinia, Phaser, Node.js + Socket.IO, WebRTC i Docker.
 
 > **Estat: sprint 1.** Hi ha el servidor inicial (Express + Socket.IO), el client base (Vue 3), l'entorn de desenvolupament amb Docker i el pla del projecte. El pla complet, amb les històries de cada persona, és a la [pàgina del pla](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX).
@@ -85,7 +87,9 @@ Fora de Docker no fa res.
 
 | Document | Contingut |
 |---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Com treballem: branques (GitFlow), commits, pull requests i revisors |
 | [doc/README.md](doc/README.md) | Índex de la documentació: què hi ha fet i què falta, i qui ho fa |
+| [doc/desplegament.md](doc/desplegament.md) | Entorns, requisits del servidor de l'institut i com obtindrem HTTPS |
 | [doc/pla-execucio.md](doc/pla-execucio.md) | Pla d'execució: hores, qui fa què, calendari dia a dia, kick-off, decisions, dependències, riscos, Definition of Done, GitFlow i relació amb la rúbrica |
 | [doc/backlog.md](doc/backlog.md) | Product Backlog prioritzat per sprint |
 | [Pàgina del pla](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX) | Calendari, equip i totes les històries amb criteris, tasques i pistes, filtrables per persona |
