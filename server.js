@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
-const { Socket } = require('dgram');
+const registrarSenyalitzacio = require('./senyalitzacio-webrtc');
 
 //Creo la aplicacion de Express y el servidor HTTP
 //Socket usara este mismmo servidor para gestionar 
@@ -37,6 +37,9 @@ console.log(`Servidor funcionando en el puerto ${PORT}`);
 //Socket.IO ejecuta la funcion por navegador conectado al server
 io.on('connection', (socket) => {
     console.log('Jugador conectado: ', socket.id)
+
+    //Senyalitzacio de WebRTC (JOR-01): reenvia oferta, resposta i ICE dins de cada sala de video
+    registrarSenyalitzacio(io, socket);
 
     //Detectamos cunado un jugador pierde la conexion
     socket.on('disconnect', () => {
