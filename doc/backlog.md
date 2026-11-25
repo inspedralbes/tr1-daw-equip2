@@ -23,7 +23,7 @@ Punts per sprint: S1 = 46 · S2 = 64 · S3 = 59. A més, cada persona dedica 12 
 
 | # | ID | Història d'usuari | Responsable | Prioritat | Punts | Hores | Depèn de |
 |---|---|---|---|---|---|---|---|
-| 1 | KO-01 | Com a equip, vull acordar la visió, el disseny i l'arquitectura a la sessió de kick-off per començar el primer sprint amb un pla comú i els entregables a /docs | Tot l'equip | Must | — | 4 h × 5 | — |
+| 1 | KO-01 | Com a equip, vull acordar la visió, el disseny i l'arquitectura a la sessió de kick-off per començar el primer sprint amb un pla comú i els entregables a /doc | Tot l'equip | Must | — | 4 h × 5 | — |
 | 2 | HUG-01 | Com a membre de l'equip, vull un repositori amb GitFlow (main, dev i branques feature) i les branques protegides per integrar la feina de tots sense trencar el codi que ja funciona | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | Must | 2 | 2 h | — |
 | 3 | HUG-02 | Com a desenvolupador de l'equip, vull aixecar el frontend, el backend i la base de dades amb una sola comanda docker compose up per treballar tots amb el mateix entorn sense instal·lar res més que Docker | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | Must | 5 | 5 h | HUG-01, JAN-01, MIG-01 |
 | 4 | HUG-03 | Com a membre de l'equip, vull que cada pull request a dev passi automàticament el lint i el build per detectar errors abans de la revisió i no trencar dev | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | Must | 1 | 1 h | HUG-01 |
@@ -112,7 +112,7 @@ Només s'hi treballa si l'MVP del sprint 3 ja és a `dev`. Les històries amb re
 
 <a id="ko-01"></a>
 
-### KO-01 · Com a equip, vull acordar la visió, el disseny i l'arquitectura a la sessió de kick-off per començar el primer sprint amb un pla comú i els entregables a /docs
+### KO-01 · Com a equip, vull acordar la visió, el disseny i l'arquitectura a la sessió de kick-off per començar el primer sprint amb un pla comú i els entregables a /doc
 
 **Prioritat:** Must · **Punts:** — · **Estimació:** 4 h per persona
 
@@ -123,9 +123,9 @@ Sessió de 4 hores el dilluns 23 (ja comptada a les 45 h de cadascú). Aquest pl
 **Criteris d'acceptació**
 
 - [ ] README.md amb el nom, la temàtica, els 3 MVP i l'stretch goal acordats.
-- [ ] docs/ux.md amb el flux d'usuari, els esbossos de cada vista i l'esbós del mapa amb les zones.
-- [ ] docs/arquitectura.md amb el diagrama de desplegament amb Docker i la integració Vue ↔ Phaser.
-- [ ] docs/protocol.md v1 amb els esdeveniments de Socket.IO i la senyalització de WebRTC.
+- [ ] doc/ux.md amb el flux d'usuari, els esbossos de cada vista i l'esbós del mapa amb les zones.
+- [ ] doc/arquitectura.md amb el diagrama de desplegament amb Docker i la integració Vue ↔ Phaser.
+- [ ] doc/protocol.md v1 amb els esdeveniments de Socket.IO i la senyalització de WebRTC.
 - [ ] Backlog revisat i importat a Taiga.
 
 | Tasca | Responsable |
@@ -140,7 +140,7 @@ Sessió de 4 hores el dilluns 23 (ja comptada a les 45 h de cadascú). Aquest pl
 
 **Pistes**
 
-- La llista de decisions a prendre (amb recomanació) és a docs/pla-execucio.md.
+- La llista de decisions a prendre (amb recomanació) és a doc/pla-execucio.md.
 - Pregunta clau de la fase 3: «La informació que viatja pel protocol és suficient per pintar les pantalles i el mapa que hem dissenyat?»
 
 <a id="str-01"></a>

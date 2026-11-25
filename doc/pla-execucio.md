@@ -118,13 +118,13 @@ Si el dilluns 7 és pont, el S3 té 3 dies lectius: compteu que el cap de setman
 
 ## 5. Kick-off (dilluns 23, 4 h)
 
-Aquest pla és el punt de partida: el kick-off el valida o el canvia. Els entregables van a `/docs` i al README, i els fa l'equip.
+Aquest pla és el punt de partida: el kick-off el valida o el canvia. Els entregables van a `/doc` i al README, i els fa l'equip.
 
 | Fase | Durada | Qui | Entregable |
 |---|---|---|---|
 | 1. Visió, temàtica i abast | 45′ | Tots (modera **Jose Andres**) | Nom, temàtica, els 3 MVP i l'stretch goal al `README.md` (partiu de la proposta del README) |
-| 2a. Disseny UX/UI | 1 h 45′ | **Jose Andres** i **Ricardo** | `docs/ux.md`: flux d'usuari i esbossos de les vistes (Jose Andres), i esbós del mapa amb les zones (Ricardo) |
-| 2b. Arquitectura | 1 h 45′ | **Hugo**, **Miguel** i **Jordi** | `docs/arquitectura.md`: diagrama de desplegament amb Docker (Hugo). `docs/protocol.md`: esdeveniments de Socket.IO (Miguel), senyalització WebRTC i esdeveniments Vue ↔ Phaser (Jordi) |
+| 2a. Disseny UX/UI | 1 h 45′ | **Jose Andres** i **Ricardo** | `doc/ux.md`: flux d'usuari i esbossos de les vistes (Jose Andres), i esbós del mapa amb les zones (Ricardo) |
+| 2b. Arquitectura | 1 h 45′ | **Hugo**, **Miguel** i **Jordi** | `doc/arquitectura.md`: diagrama de desplegament amb Docker (Hugo). `doc/protocol.md`: esdeveniments de Socket.IO (Miguel), senyalització WebRTC i esdeveniments Vue ↔ Phaser (Jordi) |
 | 3. Posada en comú | 1 h | Tots | Presentació creuada i validació: «La informació que viatja pel protocol és suficient per pintar les pantalles i el mapa que hem dissenyat?» |
 | 4. Backlog | 30′ | Tots (**Hugo** l'importa a Taiga) | Revisar i prioritzar el [backlog](backlog.md), ajustar el que hagi canviat i importar-lo |
 
@@ -199,7 +199,7 @@ Una història només es tanca a Taiga quan:
 - [ ] La PR l'ha aprovada el revisor assignat (o un altre membre si no hi és). Les de MIG-05, MIG-07, JOR-03 i MIG-09 les revisa, a més, en Hugo.
 - [ ] La CI passa (lint i build).
 - [ ] Funciona amb `docker compose up` en local i, a partir del sprint 2, a staging.
-- [ ] Si canvia algun esdeveniment, `docs/protocol.md` s'ha actualitzat al mateix PR.
+- [ ] Si canvia algun esdeveniment, `doc/protocol.md` s'ha actualitzat al mateix PR.
 - [ ] Tots els criteris d'acceptació estan marcats a Taiga.
 - [ ] No hi ha errors a la consola ni `console.log` de depuració.
 

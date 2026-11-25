@@ -2,7 +2,7 @@
 
 Casino social en 2D. Cada jugador mou el seu avatar pel casino, s'asseu a les taules i parla per vídeo amb els qui hi juguen. És el projecte «Pixel Plaza» de DAW-Servidor: Vue 3 + Pinia, Phaser, Node.js + Socket.IO, WebRTC i Docker.
 
-> **Estat: sprint 1.** Hi ha el servidor inicial (Express + Socket.IO), l'entorn de desenvolupament amb Docker i el pla del projecte. El pla complet, amb les històries de cada persona, és a la [pàgina del pla](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX).
+> **Estat: sprint 1.** Hi ha el servidor inicial (Express + Socket.IO), el client base (Vue 3), l'entorn de desenvolupament amb Docker i el pla del projecte. El pla complet, amb les històries de cada persona, és a la [pàgina del pla](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX).
 
 > **Fitxes fictícies.** CasinoPlaza no fa servir diners reals. Les fitxes no es compren ni es bescanvien, i totes les apostes són amb fitxes virtuals sense cap valor.
 
@@ -85,8 +85,9 @@ Fora de Docker no fa res.
 
 | Document | Contingut |
 |---|---|
-| [docs/pla-execucio.md](docs/pla-execucio.md) | Pla d'execució: hores, qui fa què, calendari dia a dia, kick-off, decisions, dependències, riscos, Definition of Done, GitFlow i relació amb la rúbrica |
-| [docs/backlog.md](docs/backlog.md) | Product Backlog prioritzat per sprint |
+| [doc/README.md](doc/README.md) | Índex de la documentació: què hi ha fet i què falta, i qui ho fa |
+| [doc/pla-execucio.md](doc/pla-execucio.md) | Pla d'execució: hores, qui fa què, calendari dia a dia, kick-off, decisions, dependències, riscos, Definition of Done, GitFlow i relació amb la rúbrica |
+| [doc/backlog.md](doc/backlog.md) | Product Backlog prioritzat per sprint |
 | [Pàgina del pla](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX) | Calendari, equip i totes les històries amb criteris, tasques i pistes, filtrables per persona |
 
 ## Entregables del kick-off (els fa l'equip)
@@ -94,9 +95,9 @@ Fora de Docker no fa res.
 | Entregable | On | Responsable |
 |---|---|---|
 | Visió: nom, temàtica, 3 MVP i stretch goal | Aquest README (secció «Visió») | Tot l'equip (modera Jose Andres) |
-| Esbós del mapa i de les zones | `docs/ux.md` | Ricardo |
-| Flux d'usuari i esbossos de les pantalles | `docs/ux.md` | Jose Andres |
-| Diagrama del sistema amb Docker | `docs/arquitectura.md` | Hugo |
-| Protocol de Socket.IO v1 | `docs/protocol.md` | Miguel |
-| Senyalització WebRTC i integració Vue ↔ Phaser | `docs/protocol.md` i `docs/arquitectura.md` | Jordi |
-| Product Backlog prioritzat | [docs/backlog.md](docs/backlog.md) i Taiga | Hugo |
+| Esbós del mapa i de les zones | `doc/ux.md` | Ricardo |
+| Flux d'usuari i esbossos de les pantalles | `doc/ux.md` | Jose Andres |
+| Diagrama del sistema amb Docker | `doc/arquitectura.md` | Hugo |
+| Protocol de Socket.IO v1 | `doc/protocol.md` | Miguel |
+| Senyalització WebRTC i integració Vue ↔ Phaser | `doc/protocol.md` i `doc/arquitectura.md` | Jordi |
+| Product Backlog prioritzat | [doc/backlog.md](doc/backlog.md) i Taiga | Hugo |
