@@ -3,10 +3,9 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
-const { Socket } = require('dgram');
 
 //Importo nombre de los eventos desde shared/eventos.js
-const EVENTOS = require('./shared')
+const EVENTOS = require('./shared/eventos')
 
 // Mapa donde almacenaremos los jugadores registrados.
 // La clave será el socket.id y el valor serán sus datos.
