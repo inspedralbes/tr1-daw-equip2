@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { socket, conectar, desconectar, emitir } from '@/services/socket'
+import { socket, conectar, desconectar, emitirConRespuesta } from '@/services/socket'
 import EVENTOS from '@/services/eventos'
 
 // Store de sesión: quién soy yo.
@@ -25,24 +25,42 @@ export const useSesionStore = defineStore('sesion', () => {
 
   // ── Acciones ──
 
-  // Conecta con el servidor y registra al jugador. La usará la vista de Entrada (JAN-02).
+  // Conecta con el servidor y registra al jugador (JAN-02).
+  // Si algo falla, deja el mensaje en `error` y lanza el error para que la vista no navegue.
   async function entrar(datos) {
     error.value = null
     try {
       id.value = await conectar()
-      nombre.value = datos.nombre
-      avatar.value = datos.avatar
-      color.value = datos.color
-      conectado.value = true
-      emitir(EVENTOS.REGISTRAR_JUGADOR, {
-        nombre: nombre.value,
-        avatar: avatar.value,
-        color: color.value,
-      })
     } catch (e) {
-      error.value = 'No se ha podido conectar con el servidor'
+      error.value = "No s'ha pogut connectar amb el servidor."
       throw e
     }
+
+    let respuesta
+    try {
+      respuesta = await emitirConRespuesta(EVENTOS.REGISTRAR_JUGADOR, {
+        nombre: datos.nombre,
+        avatar: datos.avatar,
+        color: datos.color,
+      })
+    } catch (e) {
+      desconectar()
+      error.value = 'El servidor no respon. Torna-ho a provar.'
+      throw e
+    }
+
+    // El servidor ha rechazado el registro (nombre repetido, demasiado corto...).
+    // Se desconecta para que el siguiente intento empiece de cero.
+    if (!respuesta?.ok) {
+      desconectar()
+      error.value = respuesta?.error ?? "No s'ha pogut entrar."
+      throw new Error(error.value)
+    }
+
+    nombre.value = datos.nombre.trim()
+    avatar.value = datos.avatar
+    color.value = datos.color
+    conectado.value = true
   }
 
   function salir() {

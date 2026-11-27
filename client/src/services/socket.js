@@ -65,3 +65,13 @@ export function desconectar() {
 export function emitir(evento, datos) {
   socket.emit(evento, datos)
 }
+// Envía un evento y espera la respuesta del servidor (acknowledgement de Socket.IO).
+// Si el servidor no contesta en `esperaMs`, la promesa falla con un error.
+export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
+  return new Promise((resolve, reject) => {
+    socket.timeout(esperaMs).emit(evento, datos, (error, respuesta) => {
+      if (error) reject(error)
+      else resolve(respuesta)
+    })
+  })
+}
