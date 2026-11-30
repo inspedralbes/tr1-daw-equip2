@@ -1,6 +1,6 @@
 # Desplegament
 
-> **Estat (30/11):** tenim servidor i l'HTTPS funciona a **https://g2.daw.inspedralbes.cat**. De moment hi ha una pàgina provisional: l'aplicació s'hi desplega al sprint 2 (HUG-05, HUG-06 i HUG-07).
+> **Estat (30/11):** tenim servidor, el tallafocs està actiu i l'HTTPS funciona a **https://g2.daw.inspedralbes.cat**. De moment hi ha una pàgina provisional: l'aplicació s'hi desplega al sprint 2 (HUG-05, HUG-06 i HUG-07).
 
 ## Entorns
 
@@ -29,7 +29,7 @@ Només tenim un domini, així que staging i producció comparteixen servidor: du
 | Accés SSH | Fet |
 | Docker i Docker Compose v2 | Fet |
 | Ports **80 i 443 TCP** | Oberts (comprovat el 30/11) |
-| Ports del TURN: **3478 TCP/UDP**, **5349 TCP** i **UDP 49160–49200** | Per comprovar quan hi hagi coturn (HUG-07) |
+| Ports del TURN: **3478 TCP/UDP**, **5349 TCP** i **UDP 49160–49200** | Oberts al tallafocs. Falta comprovar que arriben des de fora quan hi hagi coturn (HUG-07) |
 | Domini que apunti al servidor | Fet |
 
 ## HTTPS
@@ -64,6 +64,37 @@ certbot --nginx -d g2.daw.inspedralbes.cat --agree-tos --register-unsafely-witho
 
 Per comprovar que tot està bé: `nginx -t`, `certbot certificates`, `systemctl list-timers certbot.timer` i `certbot renew --dry-run`.
 
+## Tallafocs
+
+`ufw` està actiu des del 30/11, també per a IPv6. Bloqueja tot el que entra, excepte:
+
+| Port | Per a què |
+|---|---|
+| 22 TCP | SSH |
+| 80 i 443 TCP | Nginx (web) |
+| 3478 TCP i UDP | TURN (coturn, HUG-07) |
+| 5349 TCP | TURN per TLS |
+| 49160–49200 UDP | Ports de relay del TURN |
+
+També hi ha fail2ban, que bloqueja les IP que fallen massa vegades en entrar per SSH.
+
+**Compte amb Docker:** els ports que publica un contenidor es salten `ufw`. Al Compose de producció, els ports van sempre amb `127.0.0.1:` al davant (p. ex. `127.0.0.1:3000:3000`), perquè només s'hi pugui arribar a través de Nginx. L'única excepció és coturn, que sí que ha de ser accessible des de fora.
+
+**Com es va fer:**
+
+```bash
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow OpenSSH
+ufw allow 'Nginx Full'
+ufw allow 3478
+ufw allow 5349/tcp
+ufw allow 49160:49200/udp
+ufw enable
+```
+
+Per comprovar-ho: `ufw status verbose`.
+
 ## Com hi arribarà l'aplicació
 
 Quan hi hagi les imatges de producció (HUG-05), el lloc de Nginx deixa de servir la pàgina provisional i passa a fer de proxy cap als contenidors. El certificat no s'ha de tocar.
@@ -83,4 +114,5 @@ Els contenidors publiquen els ports només a `127.0.0.1`, així que des de fora 
 | HUG-05 | Imatges de producció: el client multietapa (build de Vue servit per Nginx dins del contenidor) i el servidor només amb les dependències de producció. Compose de producció amb els ports a `127.0.0.1` |
 | HUG-06 | Canviar el lloc de Nginx perquè faci de proxy cap als contenidors, desplegar `dev` i desar la configuració de Nginx al repositori |
 | HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
-| HUG-08 i HUG-09 | Protegir el servidor: un usuari `deploy` per desplegar en comptes de `root`, accés SSH només amb clau, tallafocs (`ufw`) i 2 GB de swap |
+| HUG-08 | Producció des de `main`: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i còpia de seguretat de la BD |
+| HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
