@@ -67,3 +67,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validar docker-compose.yml amb les variables de .env.example
         run: docker compose --env-file .env.example config --quiet
+      - name: Validar docker-compose.prod.yml amb les variables de .env.prod.example
+        run: docker compose -f docker-compose.prod.yml --env-file .env.prod.example config --quiet
+      # si una imatge de produccio no compila, millor saber-ho aqui que al servidor
+      - name: Compilar les imatges de produccio
+        run: docker compose -f docker-compose.prod.yml --env-file .env.prod.example build

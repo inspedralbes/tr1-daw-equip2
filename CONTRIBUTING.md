@@ -87,7 +87,7 @@ Una història només es tanca a Taiga quan:
 
 - El codi és a `dev` per una pull request aprovada.
 - La CI passa.
-- Funciona amb `docker compose up` en local i, des del sprint 2, a staging.
+- Funciona amb `docker compose up` en local, sobre la branca `dev` actualitzada.
 - Si canvia algun esdeveniment, `doc/protocol.md` està actualitzat a la mateixa PR.
 - Tots els criteris d'acceptació estan marcats a Taiga.
 - No hi ha errors a la consola ni `console.log` de depuració.

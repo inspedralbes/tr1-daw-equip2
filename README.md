@@ -37,7 +37,7 @@ Casino social en 2D. Cada jugador mou el seu avatar pel casino, s'asseu a les ta
 | Sprint | Ha de funcionar | Versió |
 |---|---|---|
 | **S1 · Obrim portes** (23–27 nov) | `docker compose up` aixeca tot en local. S'entra amb nom i avatar, hi ha un lobby en temps real, i el propi avatar i els dels altres es mouen pel mapa. Qui es desconnecta desapareix | v0.1.0 |
-| **S2 · Seu a la taula** (30 nov–4 des) | Registre i login, previsualització de la càmera, videotrucada en seure a una taula, presència, xat, escurabutxaques, foto de perfil. Staging amb HTTPS i TURN | v0.2.0 |
+| **S2 · Seu a la taula** (30 nov–4 des) | Registre i login, previsualització de la càmera, videotrucada en seure a una taula, presència, xat, escurabutxaques, foto de perfil. Primer desplegament a producció (`main`) amb HTTPS i TURN | v0.2.0 |
 | **S3 · Fem joc** (7–11 des) | Ruleta multijugador amb fitxes desades a la BD, trucada al bar, reconnexió, resum i rànquing, sons. Producció i demo | v1.0.0 |
 
 **Stretch goal:** Sala VIP privada amb un crupier que pot silenciar i expulsar participants.

@@ -45,7 +45,7 @@ Punts per sprint: S1 = 46 · S2 = 64 · S3 = 59. A més, cada persona dedica 12 
 
 ## Sprint 2 · Seu a la taula · 30/11–04/12 · v0.2.0
 
-**Objectiu:** Registre i login; previsualització de càmera; seure a una taula obre la videotrucada (micro, càmera, sortir); panell de presència; xat general i de taula; escurabutxaques interactiva; foto de perfil; staging a l'institut amb HTTPS i TURN.
+**Objectiu:** Registre i login; previsualització de càmera; seure a una taula obre la videotrucada (micro, càmera, sortir); panell de presència; xat general i de taula; escurabutxaques interactiva; foto de perfil; primer desplegament a producció (main) amb HTTPS i TURN.
 
 | # | ID | Història d'usuari | Responsable | Prioritat | Punts | Hores | Depèn de |
 |---|---|---|---|---|---|---|---|

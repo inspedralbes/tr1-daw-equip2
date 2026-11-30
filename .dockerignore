@@ -1,0 +1,13 @@
+# el que no ha d'entrar a la imatge del servidor (docker/server.prod.Dockerfile)
+**/node_modules
+.git
+.github
+.env
+.env.*
+client
+doc
+docker
+deploy
+taiga
+docker-compose*.yml
+*.md
