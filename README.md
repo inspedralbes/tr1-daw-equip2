@@ -17,7 +17,7 @@ Casino social en 2D. Cada jugador mou el seu avatar pel casino, s'asseu a les ta
 | **Descripció** | Casino social en 2D amb fitxes fictícies: cada jugador mou el seu avatar, s'asseu a una taula i hi parla per vídeo amb els altres jugadors mentre juguen |
 | **Gestor de tasques** | [Taiga](https://tree.taiga.io/project/a25jormenlaz-debug-daw1pj12/) |
 | **Prototip gràfic** | Pendent: esbossos i flux d'usuari del kick-off (Jose Andres) |
-| **URL de producció** | Pendent: servidor de l'institut amb HTTPS (HUG-06 i HUG-08) |
+| **URL de producció** | https://g2.daw.inspedralbes.cat (amb HTTPS). De moment hi ha una pàgina provisional: l'aplicació hi arriba al sprint 2 (HUG-05 a HUG-07) |
 | **Estat** | Sprint 1. Servidor inicial (Express + Socket.IO), client base (Vue 3), entorn Docker de desenvolupament i pla del projecte |
 | **Pla del projecte** | [Pàgina del pla](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX) i [doc/](doc/) |
 
