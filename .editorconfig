@@ -1,0 +1,14 @@
+# Format comú per a tots els editors (client/ té el seu propi .editorconfig, que hi afegeix regles)
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+# Dos espais al final d'una línia són un salt de línia en Markdown
+trim_trailing_whitespace = false

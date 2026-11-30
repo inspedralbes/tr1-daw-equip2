@@ -1,0 +1,77 @@
+// Servicio único de Socket.IO (JAN-04).
+//
+// Es el ÚNICO archivo que habla con el servidor. Los componentes no usan el socket:
+// llaman a las acciones de los stores, y este servicio pasa a los stores lo que llega del servidor.
+import { io } from 'socket.io-client'
+import EVENTOS from './eventos'
+import { useJugadoresStore } from '@/stores/jugadores'
+
+// Docker pasa la URL en VITE_SERVER_URL. Fuera de Docker se usa el servidor local.
+const URL_SERVIDOR = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:3000'
+
+// autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
+export const socket = io(URL_SERVIDOR, { autoConnect: false })
+
+let escuchasRegistradas = false
+
+// Conecta cada evento del servidor con la acción del store que le corresponde.
+// Solo se hace una vez: si se registrara dos veces, cada evento se procesaría dos veces.
+function registrarEscuchas() {
+  if (escuchasRegistradas) return
+  escuchasRegistradas = true
+
+  const jugadores = useJugadoresStore()
+
+  socket.on(EVENTOS.LISTA_JUGADORES, (lista) => jugadores.establecerLista(lista))
+  socket.on(EVENTOS.JUGADOR_CONECTADO, (jugador) => jugadores.agregar(jugador))
+  socket.on(EVENTOS.JUGADOR_DESCONECTADO, (id) => jugadores.eliminar(id))
+}
+
+// Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
+// o con un error si el servidor no responde.
+export function conectar() {
+  registrarEscuchas()
+
+  if (socket.connected) return Promise.resolve(socket.id)
+
+  return new Promise((resolve, reject) => {
+    function alConectar() {
+      limpiar()
+      resolve(socket.id)
+    }
+    function alFallar(error) {
+      limpiar()
+      socket.disconnect() // sin esto, Socket.IO seguiría reintentando para siempre
+      reject(error)
+    }
+    function limpiar() {
+      socket.off('connect', alConectar)
+      socket.off('connect_error', alFallar)
+    }
+
+    socket.on('connect', alConectar)
+    socket.on('connect_error', alFallar)
+    socket.connect()
+  })
+}
+
+// Cierra la conexión y vacía la lista de jugadores.
+export function desconectar() {
+  socket.disconnect()
+  useJugadoresStore().vaciar()
+}
+
+// Envía un evento al servidor. Usar siempre las constantes de EVENTOS.
+export function emitir(evento, datos) {
+  socket.emit(evento, datos)
+}
+// Envía un evento y espera la respuesta del servidor (acknowledgement de Socket.IO).
+// Si el servidor no contesta en `esperaMs`, la promesa falla con un error.
+export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
+  return new Promise((resolve, reject) => {
+    socket.timeout(esperaMs).emit(evento, datos, (error, respuesta) => {
+      if (error) reject(error)
+      else resolve(respuesta)
+    })
+  })
+}
