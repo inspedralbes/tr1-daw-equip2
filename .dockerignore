@@ -9,4 +9,5 @@ doc
 docker
 deploy
 taiga
+docker-compose*.yml
 *.md

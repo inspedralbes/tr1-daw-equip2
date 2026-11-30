@@ -1,6 +1,6 @@
 # Desplegament
 
-> **Estat (30/11):** tenim servidor, el tallafocs està actiu i l'HTTPS funciona a **https://g2.daw.inspedralbes.cat**. De moment hi ha una pàgina provisional: l'aplicació s'hi desplega al sprint 2 (HUG-05, HUG-06 i HUG-07).
+> **Estat (30/11):** tenim servidor, el tallafocs està actiu i l'HTTPS funciona a **https://g2.daw.inspedralbes.cat**. Els fitxers de producció estan fets i provats en local (HUG-05). De moment hi ha una pàgina provisional: l'aplicació s'hi desplega amb HUG-06.
 
 ## Entorns
 
@@ -97,7 +97,7 @@ Per comprovar-ho: `ufw status verbose`.
 
 ## Com hi arribarà l'aplicació
 
-Quan hi hagi les imatges de producció (HUG-05), el lloc de Nginx deixa de servir la pàgina provisional i passa a fer de proxy cap als contenidors. El certificat no s'ha de tocar.
+Quan l'aplicació estigui desplegada, el lloc de Nginx deixa de servir la pàgina provisional i passa a fer de proxy cap als contenidors, amb la configuració de [`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf). El certificat no s'ha de tocar.
 
 | Ruta | Va a |
 |---|---|
@@ -107,12 +107,70 @@ Quan hi hagi les imatges de producció (HUG-05), el lloc de Nginx deixa de servi
 
 Els contenidors publiquen els ports només a `127.0.0.1`, així que des de fora només s'hi pot entrar per Nginx.
 
+## Fitxers de producció (HUG-05)
+
+| Fitxer | Què és |
+|---|---|
+| [`docker-compose.prod.yml`](../docker-compose.prod.yml) | Servidor, client i MySQL. Ports només a `127.0.0.1`, reinici automàtic (`restart: unless-stopped`), healthchecks i volums per a la BD i les fotos |
+| [`docker/server.prod.Dockerfile`](../docker/server.prod.Dockerfile) | Servidor amb només les dependències de producció. Corre amb l'usuari `node`, no com a root, i només pot escriure a `uploads/` |
+| [`docker/client.prod.Dockerfile`](../docker/client.prod.Dockerfile) | Client en dues etapes: Vite compila i Nginx serveix `dist/` |
+| [`client/nginx.conf`](../client/nginx.conf) | Nginx de dins del client: qualsevol ruta de Vue torna `index.html`, el JS i el CSS amb hash es guarden a la caché del navegador, i un fitxer de `/assets/` que no existeix dona 404 |
+| [`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf) | Nginx del servidor: HTTPS i proxy cap als contenidors |
+| [`.env.prod.example`](../.env.prod.example) | Variables de producció. Al servidor es copia a `.env` i s'hi posen contrasenyes noves |
+
+La CI valida `docker-compose.prod.yml` i compila les dues imatges a cada PR, així que un Dockerfile trencat es veu abans d'arribar al servidor.
+
+Per a l'equip:
+
+- **`PUBLIC_URL`** (al `.env`) és l'adreça pública. El client la rep en compilar (`VITE_SERVER_URL`) i el servidor, com a `CLIENT_ORIGIN`. Si canvia, s'ha de tornar a compilar el client (`--build`).
+- **Fotos de perfil (JOR-06):** el servidor les ha de desar a `uploads/`, a l'arrel del projecte, i servir-les a `/uploads/`. És un volum, així que es conserven entre desplegaments.
+- **Healthcheck del servidor:** de moment comprova que Socket.IO contesti. Quan hi hagi `/api/health` (MIG-01), es canvia per aquesta ruta.
+
+## Com es desplega
+
+**El primer cop.** El repositori és privat, així que el servidor necessita permís per baixar-lo. El més net és una *deploy key* de només lectura:
+
+```bash
+ssh-keygen -t ed25519 -C "deploy g2"    # al servidor, com a root; Enter a totes les preguntes
+cat ~/.ssh/id_ed25519.pub               # aquesta línia l'afegeix l'Álvaro a Settings → Deploy keys
+```
+
+Després:
+
+```bash
+cd /opt
+git clone git@github.com:inspedralbes/tr1-daw-equip2.git casinoplaza   # el primer cop pregunta si es confia en github.com: yes
+cd casinoplaza
+git switch dev                          # o main, a cada versió
+cp .env.prod.example .env && nano .env  # contrasenyes noves: openssl rand -base64 24
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps    # tots han de sortir «healthy»
+```
+
+I es canvia el Nginx del servidor perquè faci de proxy:
+
+```bash
+cp /etc/nginx/sites-available/casinoplaza /root/casinoplaza.bak
+cp deploy/nginx/casinoplaza.conf /etc/nginx/sites-available/casinoplaza
+nginx -t && systemctl reload nginx
+```
+
+Si `nginx -t` falla, es torna a la versió d'abans amb `cp /root/casinoplaza.bak /etc/nginx/sites-available/casinoplaza`.
+
+**Per actualitzar:**
+
+```bash
+cd /opt/casinoplaza
+git pull
+docker compose -f docker-compose.prod.yml up -d --build
+docker image prune -f                   # esborra les imatges velles
+```
+
 ## Pròxims passos (sprint 2)
 
 | Història | Què |
 |---|---|
-| HUG-05 | Imatges de producció: el client multietapa (build de Vue servit per Nginx dins del contenidor) i el servidor només amb les dependències de producció. Compose de producció amb els ports a `127.0.0.1` |
-| HUG-06 | Canviar el lloc de Nginx perquè faci de proxy cap als contenidors, desplegar `dev` i desar la configuració de Nginx al repositori |
+| HUG-06 | Deploy key, primer desplegament de `dev`, canviar el Nginx del servidor i comprovar que la càmera s'obre des d'un altre ordinador |
 | HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
 | HUG-08 | Producció des de `main`: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
