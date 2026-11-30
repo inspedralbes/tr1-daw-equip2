@@ -1,0 +1,54 @@
+# desplegament automatic a produccio (HUG-10)
+#
+# quan la ci acaba be a main (despres de fusionar dev a main), entra al servidor per ssh
+# i executa deploy/desplegar.sh. tambe es pot llançar a ma: actions -> desplegar -> run workflow.
+#
+# necessita el secret DEPLOY_SSH_KEY (settings -> secrets and variables -> actions).
+# al servidor, aquesta clau nomes pot executar deploy/desplegar.sh (doc/desplegament.md).
+#
+# ull: github nomes fa cas a workflow_run si aquest fitxer es a la branca per defecte (dev)
+
+name: Desplegar
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# mai dos desplegaments alhora. si n'arriba un altre, espera que acabi el primer
+concurrency:
+  group: desplegar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  desplegar:
+    name: desplegar
+    # nomes si la ci de main ha passat (per un push, no per una pr), o si algu l'ha llançat a ma
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preparar la clau ssh
+        env:
+          CLAU: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$CLAU" ]; then
+            echo "::error::falta el secret DEPLOY_SSH_KEY"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$CLAU" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # clau publica del servidor: si un dia no coincideix, ssh s'atura i no es connecta
+          echo "g2.daw.inspedralbes.cat ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJxEeXOsIm4MN/nsWpbS+k6wciJ6N/XXHeEbYuwV8oJC" > ~/.ssh/known_hosts
+
+      - name: Desplegar al servidor
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: ssh -o BatchMode=yes root@g2.daw.inspedralbes.cat "$COMMIT"

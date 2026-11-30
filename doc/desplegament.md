@@ -1,6 +1,6 @@
 # Desplegament
 
-> **Estat (30/11):** tenim servidor, el tallafocs està actiu i l'HTTPS funciona a **https://g2.daw.inspedralbes.cat**. Els fitxers de producció estan fets i provats en local (HUG-05). De moment hi ha una pàgina provisional: l'aplicació s'hi desplega amb HUG-06.
+> **Estat (30/11):** la **v0.1.0** està desplegada a **https://g2.daw.inspedralbes.cat**, amb HTTPS i el tallafocs actiu. Les versions noves de `main` es despleguen soles amb GitHub Actions (HUG-10), un cop configurada la clau.
 
 ## Entorns
 
@@ -140,12 +140,11 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-4. Es desplega al servidor (a sota).
+4. GitHub Actions el desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)).
 
-**El primer cop al servidor.** El repositori és privat, així que el `git clone` demana usuari i contrasenya: l'usuari és el de GitHub i la contrasenya, un *token* (GitHub → Settings → Developer settings → Personal access tokens, amb permís de només lectura sobre el repositori). La contrasenya del compte no serveix.
+**El primer cop al servidor** (fet el 30/11, a `/opt/casinoplaza`). El repositori ara és públic, així que el `git clone` funciona sense credencials. Si tornés a ser privat, caldria un *token* de GitHub amb permís de només lectura.
 
 ```bash
-git config --global credential.helper store   # perquè el git pull no torni a demanar el token
 cd /opt
 git clone https://github.com/inspedralbes/tr1-daw-equip2.git casinoplaza
 cd casinoplaza
@@ -166,20 +165,49 @@ nginx -t && systemctl reload nginx
 
 Si `nginx -t` falla, es torna a la versió d'abans amb `cp /root/casinoplaza.bak /etc/nginx/sites-available/casinoplaza`.
 
-**Per actualitzar**, quan hi ha una versió nova a `main`:
+**Per actualitzar a mà**, si cal (normalment ho fa GitHub Actions):
 
 ```bash
-cd /opt/casinoplaza
-git pull
-docker compose -f docker-compose.prod.yml up -d --build
-docker image prune -f                   # esborra les imatges velles
+/opt/casinoplaza/deploy/desplegar.sh
 ```
+
+L'script baixa l'última versió de `main`, aixeca els contenidors i espera que tots estiguin `healthy`, esborra les imatges velles, actualitza Nginx si n'ha canviat la configuració i apunta el desplegament al registre.
+
+## Desplegament automàtic (HUG-10)
+
+Quan es fusiona `dev` a `main`, la CI s'executa a `main`. Si passa, el workflow [`desplegar.yml`](../.github/workflows/desplegar.yml) entra al servidor per SSH i executa [`deploy/desplegar.sh`](../deploy/desplegar.sh). També es pot llançar a mà: **Actions → Desplegar → Run workflow**.
+
+- **Seguretat:** GitHub fa servir una clau SSH pròpia, que al servidor està limitada amb `restrict,command=…`. Amb aquesta clau només es pot executar l'script de desplegament: ni obrir una terminal ni fer res més. Si algú la robés, l'únic que podria fer és tornar a desplegar `main`.
+- **Servidor de confiança:** la clau pública del servidor està fixada al workflow. Si algun dia no coincideix, la connexió s'atura.
+- **Registre:** cada desplegament queda apuntat a `/var/log/casinoplaza-desplegaments.log` (data, tag, commit i qui l'ha llançat), i també es veu a la pestanya **Actions** de GitHub.
+- **Si falla** (per exemple, un contenidor que no arriba a `healthy`), el workflow surt en vermell i els contenidors que ja funcionaven continuen en marxa.
+
+**Configuració, un sol cop**, al servidor:
+
+```bash
+# clau nova només per a github actions
+ssh-keygen -t ed25519 -f /root/github-deploy -N "" -C "github-actions g2"
+
+# s'autoritza, però només per executar l'script de desplegament
+echo "restrict,command=\"/opt/casinoplaza/deploy/desplegar.sh\" $(cat /root/github-deploy.pub)" >> /root/.ssh/authorized_keys
+
+# la part privada va al secret DEPLOY_SSH_KEY del repositori (Settings → Secrets and variables → Actions).
+# només el pot crear un administrador del repositori
+cat /root/github-deploy
+
+# quan ja és a GitHub, s'esborra del servidor
+shred -u /root/github-deploy /root/github-deploy.pub
+```
+
+El workflow només funciona si `desplegar.yml` és a la branca per defecte (`dev`): GitHub ho exigeix per a l'esdeveniment `workflow_run`.
+
+Per veure els últims desplegaments: `tail /var/log/casinoplaza-desplegaments.log`.
 
 ## Pròxims passos (sprint 2)
 
 | Història | Què |
 |---|---|
-| HUG-06 | Primera versió a `main` (abans cal fusionar-hi `dev`), primer desplegament, canviar el Nginx del servidor i comprovar que la càmera s'obre des d'un altre ordinador |
+| HUG-06 | Fet el 30/11 (v0.1.0). Falta comprovar que la càmera s'obre des d'un altre ordinador, quan hi hagi la videotrucada a `main` |
 | HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
 | HUG-08 | Producció des de `main`: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
