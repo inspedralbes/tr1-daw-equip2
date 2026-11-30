@@ -6,10 +6,10 @@
 
 | Entorn | Branca | On | Per a què |
 |---|---|---|---|
-| Local | La teva | `docker compose up` a l'ordinador ([README](../README.md#desenvolupament-en-local-docker)) | Desenvolupar |
-| Servidor | `dev` durant el sprint, `main` a cada versió | https://g2.daw.inspedralbes.cat | Provar entre ordinadors (la càmera només funciona amb HTTPS) i la versió que s'avalua. Cada versió de `main` té tag |
+| Local | La teva i `dev` | `docker compose up` a l'ordinador ([README](../README.md#desenvolupament-en-local-docker)) | Desenvolupar. A `dev` s'hi ajunta la feina de tothom i es prova en local |
+| Producció | `main` | https://g2.daw.inspedralbes.cat | La versió que s'avalua. Cada versió de `main` té tag |
 
-Només tenim un domini, així que staging i producció comparteixen servidor: durant el sprint s'hi desplega `dev` i, a cada versió, `main`. Si cal tenir-los separats, s'ha de demanar un segon subdomini.
+Al servidor no hi ha entorn de proves: només s'hi desplega `main`. El camí és sempre el mateix: les branques de cadascú es fusionen a `dev`, `dev` es prova en local i, quan funciona, es fusiona a `main` i es desplega.
 
 ## Servidor
 
@@ -128,21 +128,30 @@ Per a l'equip:
 
 ## Com es desplega
 
-**El primer cop.** El repositori és privat, així que el servidor necessita permís per baixar-lo. El més net és una *deploy key* de només lectura:
+**Per publicar una versió** (en Hugo, com a release manager):
+
+1. PR de `dev` a `main`, quan `dev` ja s'ha provat en local. Ha de tenir l'aprovació i la CI en verd.
+2. Es fusiona amb **«Create a merge commit»**, no amb «Squash and merge». Si es fa squash, `main` i `dev` deixen de tenir el mateix historial i la PR següent de `dev` a `main` surt plena de conflictes.
+3. Es posa el tag de la versió:
 
 ```bash
-ssh-keygen -t ed25519 -C "deploy g2"    # al servidor, com a root; Enter a totes les preguntes
-cat ~/.ssh/id_ed25519.pub               # aquesta línia l'afegeix l'Álvaro a Settings → Deploy keys
+git switch main && git pull
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
-Després:
+4. Es desplega al servidor (a sota).
+
+**El primer cop al servidor.** El repositori és privat, així que el `git clone` demana usuari i contrasenya: l'usuari és el de GitHub i la contrasenya, un *token* (GitHub → Settings → Developer settings → Personal access tokens, amb permís de només lectura sobre el repositori). La contrasenya del compte no serveix.
 
 ```bash
+git config --global credential.helper store   # perquè el git pull no torni a demanar el token
 cd /opt
-git clone git@github.com:inspedralbes/tr1-daw-equip2.git casinoplaza   # el primer cop pregunta si es confia en github.com: yes
+git clone https://github.com/inspedralbes/tr1-daw-equip2.git casinoplaza
 cd casinoplaza
-git switch dev                          # o main, a cada versió
+git switch main                         # la branca per defecte del repositori és dev
 cp .env.prod.example .env && nano .env  # contrasenyes noves: openssl rand -base64 24
+chmod 600 .env
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml ps    # tots han de sortir «healthy»
 ```
@@ -157,7 +166,7 @@ nginx -t && systemctl reload nginx
 
 Si `nginx -t` falla, es torna a la versió d'abans amb `cp /root/casinoplaza.bak /etc/nginx/sites-available/casinoplaza`.
 
-**Per actualitzar:**
+**Per actualitzar**, quan hi ha una versió nova a `main`:
 
 ```bash
 cd /opt/casinoplaza
@@ -170,7 +179,7 @@ docker image prune -f                   # esborra les imatges velles
 
 | Història | Què |
 |---|---|
-| HUG-06 | Deploy key, primer desplegament de `dev`, canviar el Nginx del servidor i comprovar que la càmera s'obre des d'un altre ordinador |
+| HUG-06 | Primera versió a `main` (abans cal fusionar-hi `dev`), primer desplegament, canviar el Nginx del servidor i comprovar que la càmera s'obre des d'un altre ordinador |
 | HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
 | HUG-08 | Producció des de `main`: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
