@@ -44,48 +44,106 @@ console.log(`Servidor funcionando en el puerto ${PORT}`);
 io.on('connection', (socket) => {
     console.log('Jugador conectado: ', socket.id)
 
-    socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos) => {
+    socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos, responder) => {
 
-        //Denegamos que el cliente pueda ejecutar repetidas veces este evento
-        if (jugadores.has(socket.id)) {
-            console.log('Este jugador ya está registrado');
-            return;
-        }
+    // Función para responder al cliente mediante acknowledgement.
+    const responderRegistro = typeof responder === 'function'
+        ? responder
+        : () => {};
 
-        // Comprobamos que el nombre recibido sea válido
-        if (!datos || typeof datos.nombre !== 'string') {
-            console.log('Datos de registro no válidos');
-            return;
-        }
+    // Evitamos que un jugador se registre dos veces.
+    if (jugadores.has(socket.id)) {
+        return responderRegistro({
+            ok: false,
+            error: 'Ja estàs registrat.'
+        });
+    }
 
-        const nombre = datos.nombre.trim();
+    // Comprobamos que los datos recibidos sean correctos.
+    if (!datos || typeof datos !== 'object') {
+        return responderRegistro({
+            ok: false,
+            error: 'Dades de registre no vàlides.'
+        });
+    }
 
-        // Comprobamos que el nombre no esté vacío y tenga como máximo 20 caracteres
-        if (nombre.length === 0 || nombre.length > 20) {
-            console.log('Nombre no válido');
-            return;
-        }
+    // Validamos el nombre.
+    if (typeof datos.nombre !== 'string') {
+        return responderRegistro({
+            ok: false,
+            error: 'Dades de registre no vàlides.'
+        });
+    }
 
-        // Creamos el objeto del jugador
-        const jugador = {
-            id: socket.id,
-            nombre: nombre
-        };
+    const nombre = datos.nombre.trim();
 
-        // Guardamos el jugador en el Map
-        jugadores.set(socket.id, jugador);
+    if (nombre.length < 2 || nombre.length > 20) {
+        return responderRegistro({
+            ok: false,
+            error: 'El nom ha de tenir entre 2 i 20 caràcters.'
+        });
+    }
 
-        // Enviamos al jugador la lista de todos los jugadores registrados
+    // Comprobamos que el nombre no esté ocupado.
+    const nombreOcupado = Array.from(jugadores.values()).some(
+        jugador => jugador.nombre.toLowerCase() === nombre.toLowerCase()
+    );
+
+    if (nombreOcupado) {
+        return responderRegistro({
+            ok: false,
+            error: "Aquest nom ja està en ús. Tria'n un altre."
+        });
+    }
+
+    // Validamos el avatar.
+    if (
+        typeof datos.avatar !== 'string' ||
+        !/^[a-z0-9-]{1,30}$/.test(datos.avatar)
+    ) {
+        return responderRegistro({
+            ok: false,
+            error: 'Tria un avatar.'
+        });
+    }
+
+    // Validamos el color hexadecimal.
+    if (
+        typeof datos.color !== 'string' ||
+        !/^#[0-9a-fA-F]{6}$/.test(datos.color)
+    ) {
+        return responderRegistro({
+            ok: false,
+            error: 'Tria un color.'
+        });
+    }
+
+    // Creamos el jugador con todos sus datos.
+    const jugador = {
+        id: socket.id,
+        nombre: nombre,
+        avatar: datos.avatar,
+        color: datos.color
+    };
+
+    // Guardamos el jugador en el Map.
+    jugadores.set(socket.id, jugador);
+
+    // Enviamos la lista completa al jugador que acaba de entrar.
     socket.emit(EVENTOS.LISTA_JUGADORES, Array.from(jugadores.values()));
-        
-        // Avisamos a los demás jugadores de que alguien acaba de entrar
-        for (const [id] of jugadores) {
-            if (id !== socket.id) {
-                io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
-            }
+
+    // Avisamos al resto de jugadores.
+    for (const [id] of jugadores) {
+        if (id !== socket.id) {
+            io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
         }
-        console.log('Jugador registrado:', jugador);
-    });
+    }
+
+    console.log('Jugador registrado:', jugador);
+
+    // Confirmamos al cliente que el registro ha sido correcto.
+    responderRegistro({ ok: true });
+});
 
     //Detectamos cunado un jugador pierde la conexion
     socket.on('disconnect', () => {
