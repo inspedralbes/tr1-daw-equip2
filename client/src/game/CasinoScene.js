@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { eventBus } from '../services/eventBus.js';
+
 export class CasinoScene extends Phaser.Scene {
 
     constructor() {super('CasinoScene');
@@ -78,6 +80,27 @@ export class CasinoScene extends Phaser.Scene {
         // Fotograma del jugador quan està quiet
         this.direccio = 'avall';
         this.frameQuiets = { avall: 32, esquerra: 40, amunt: 44, dreta: 36 };
+
+
+        // Escoltem els canvis del perfil del jugador
+        this.rebrePerfil = ({ nom, color }) => {
+            this.etiqueta.setText(nom);
+            this.jugador.setTint(Number(color.replace('#', '0x')));
+            
+};
+
+eventBus.on('perfil:local', this.rebrePerfil);
+
+eventBus.emit('preparat');
+
+// Eliminem el listener quan es destrueix l'escena
+this.events.once('shutdown', () => {
+    eventBus.off('perfil:local', this.rebrePerfil);
+});
+this.events.once('destroy', () => {
+    eventBus.off('perfil:local', this.rebrePerfil);
+});
+
     }
     // Creem les animacions en les quatre direccions
     crearAnimacions() {

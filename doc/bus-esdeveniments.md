@@ -1,0 +1,38 @@
+# Bus d'esdeveniments entre Vue i Phaser
+
+## Funcionament del bus
+
+Hem creat el fitxer `eventBus.js` dins de la carpeta `client/src/services` per poder comunicar Vue amb Phaser.
+
+La idea és que Vue i Phaser puguin enviar-se informació sense dependre directament l'un de l'altre. D'aquesta manera, Phaser s'encarrega del joc i Vue de la interfície i les dades de la sessió.
+
+Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
+
+- `emit()`: per enviar un esdeveniment.
+- `on()`: per escoltar un esdeveniment.
+- `off()`: per deixar d'escoltar un esdeveniment.
+
+## Esdeveniments actuals
+
+| Esdeveniment | Sentit | Dades |
+|---|---|---|
+| `preparat` | Phaser → Vue | Cap |
+| `perfil:local` | Vue → Phaser | `nom` i `color` |
+
+## Aplicació al casino
+
+Quan un jugador entra al casino, el seu nom i el color seleccionat estan guardats al store de sessió de Pinia.
+
+Quan Phaser acaba de crear l'escena i el personatge, envia l'esdeveniment `preparat`. Vue escolta aquest esdeveniment i respon enviant les dades del jugador amb `perfil:local`.
+
+Phaser rep aquestes dades i actualitza el nom que apareix damunt del personatge amb `setText()` i el seu color amb `setTint()`.
+
+És important esperar que l'escena estigui preparada abans d'enviar les dades, ja que el personatge encara podria no estar creat.
+
+## Eliminació dels listeners
+
+Quan sortim del casino eliminem els listeners amb `off()` per evitar que es quedin actius.
+
+Hem comprovat que podem sortir del casino i tornar a entrar amb un nom i un color diferents sense que apareguin errors.
+
+Més endavant podrem aprofitar aquest mateix bus per afegir altres esdeveniments, com el moviment dels jugadors o la comunicació amb les diferents zones del casino.
