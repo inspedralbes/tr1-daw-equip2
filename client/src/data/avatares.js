@@ -21,3 +21,11 @@ export const COLORES = [
   { valor: '#8e44ad', nombre: 'Lila' },
   { valor: '#e67e22', nombre: 'Taronja' },
 ]
+
+// Busca un avatar por su id. Si no existe (p. ej. un id nuevo que aún no está en el catálogo),
+// devuelve uno genérico para que la interfaz no se rompa (JAN-03).
+const AVATAR_DESCONEGUT = { id: null, nombre: 'Desconegut', emoji: '❔' }
+
+export function buscarAvatar(id) {
+  return AVATARES.find((a) => a.id === id) ?? AVATAR_DESCONEGUT
+}
