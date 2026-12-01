@@ -1,0 +1,88 @@
+// Senyalització de WebRTC per Socket.IO (JOR-01).
+//
+// El servidor NO toca el vídeo: només reenvia l'oferta, la resposta i els
+// candidats ICE entre dos navegadors. El vídeo viatja directe entre ells.
+// Regla: només es reenvia entre usuaris de la mateixa sala de vídeo.
+//
+// Esdeveniments (documentats a doc/protocol-webrtc.md):
+//   client -> servidor   webrtc:join, webrtc:leave, webrtc:offer, webrtc:answer, webrtc:ice
+//   servidor -> client   webrtc:peers, webrtc:peer-left, webrtc:offer, webrtc:answer, webrtc:ice, webrtc:error
+
+// TODO (MIG-02): quan existeixi shared/eventos.js, moure aquests noms allà.
+const EVENTS = {
+  JOIN: 'webrtc:join',
+  LEAVE: 'webrtc:leave',
+  PEERS: 'webrtc:peers',
+  PEER_LEFT: 'webrtc:peer-left',
+  OFFER: 'webrtc:offer',
+  ANSWER: 'webrtc:answer',
+  ICE: 'webrtc:ice',
+  ERROR: 'webrtc:error',
+};
+
+// Una taula té com a màxim 6 persones (la trucada és en malla).
+const MAX_PER_SALA = 6;
+
+const nomDeSala = (sala) => `video:${sala}`;
+
+function registrarSenyalitzacio(io, socket) {
+  // Treu el socket de la seva sala de vídeo i avisa la resta.
+  function sortirDeLaSala() {
+    const sala = socket.data.videoSala;
+    if (!sala) return;
+    socket.leave(nomDeSala(sala));
+    socket.data.videoSala = null;
+    socket.to(nomDeSala(sala)).emit(EVENTS.PEER_LEFT, { id: socket.id });
+  }
+
+  // Reenvia un senyal a un altre usuari només si tots dos són a la mateixa sala.
+  function reenviar(esdeveniment, payload, dadesExtra) {
+    const sala = socket.data.videoSala;
+    const to = payload && payload.to;
+    if (!sala || typeof to !== 'string') return;
+
+    const membres = io.sockets.adapter.rooms.get(nomDeSala(sala));
+    if (!membres || !membres.has(to)) return;
+
+    io.to(to).emit(esdeveniment, { from: socket.id, ...dadesExtra });
+  }
+
+  socket.on(EVENTS.JOIN, (payload) => {
+    const sala = typeof payload?.sala === 'string' ? payload.sala.trim() : '';
+    const nom = typeof payload?.nom === 'string' ? payload.nom.trim() : '';
+    if (!sala || sala.length > 50 || !nom || nom.length > 20) {
+      socket.emit(EVENTS.ERROR, { codi: 'DADES_INVALIDES' });
+      return;
+    }
+
+    // Si ja era en una altra sala, en surt primer.
+    if (socket.data.videoSala) sortirDeLaSala();
+
+    const membres = io.sockets.adapter.rooms.get(nomDeSala(sala));
+    if (membres && membres.size >= MAX_PER_SALA) {
+      socket.emit(EVENTS.ERROR, { codi: 'SALA_PLENA', sala });
+      return;
+    }
+
+    // Llista dels qui ja hi són (abans d'entrar nosaltres): el nouvingut els truca.
+    const presents = [...(membres ?? [])].map((id) => ({
+      id,
+      nom: io.sockets.sockets.get(id)?.data.nom ?? '',
+    }));
+
+    socket.data.nom = nom;
+    socket.data.videoSala = sala;
+    socket.join(nomDeSala(sala));
+    socket.emit(EVENTS.PEERS, { sala, peers: presents });
+  });
+
+  socket.on(EVENTS.LEAVE, sortirDeLaSala);
+  // 'disconnecting' (no 'disconnect'): el socket encara pot emetre a la sala.
+  socket.on('disconnecting', sortirDeLaSala);
+
+  socket.on(EVENTS.OFFER, (p) => reenviar(EVENTS.OFFER, p, { nom: socket.data.nom, sdp: p?.sdp }));
+  socket.on(EVENTS.ANSWER, (p) => reenviar(EVENTS.ANSWER, p, { sdp: p?.sdp }));
+  socket.on(EVENTS.ICE, (p) => reenviar(EVENTS.ICE, p, { candidate: p?.candidate }));
+}
+
+module.exports = registrarSenyalitzacio;

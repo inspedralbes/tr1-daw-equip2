@@ -3,6 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const registrarSenyalitzacio = require('./senyalitzacio-webrtc');
 
 //Importo nombre de los eventos desde shared/eventos.js
 const EVENTOS = require('./shared/eventos')
@@ -26,17 +27,17 @@ app.use(cors());
 //Durante el desarrollo aceptamos cualquier origen
 // (Deberiamos limitarlo en produccion)
 const io = new Server(server, {
-cors: {
-origin: '*',
-methods: ['GET', 'POST']
-}
+    cors: {
+        origin: '*',
+        methods: ['GET', 'POST']
+    }
 });
 
 //El puerto sale de la variable de entorno PORT (3000 si no existe).
 //Ojo: tiene que ser || y no |, que es un OR de bits (4000|3000 da 4024)
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-console.log(`Servidor funcionando en el puerto ${PORT}`);
+    console.log(`Servidor funcionando en el puerto ${PORT}`);
 });
 
 //Gestion de conexiones de jugadores
@@ -44,6 +45,8 @@ console.log(`Servidor funcionando en el puerto ${PORT}`);
 io.on('connection', (socket) => {
     console.log('Jugador conectado: ', socket.id)
 
+    //Senyalitzacio de WebRTC (JOR-01): reenvia oferta, resposta i ICE dins de cada sala de video
+    registrarSenyalitzacio(io, socket);
     // [CAMBIO Jose] Se añade el segundo parámetro «respuesta»: es el acknowledgement de Socket.IO.
     // El cliente hace socket.emit('registrarJugador', datos, (r) => ...) y recibe
     // { ok: true } o { ok: false, error: '...' }. Antes, si el nombre no era válido, el servidor
@@ -51,7 +54,7 @@ io.on('connection', (socket) => {
     socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos, respuesta) => {
 
         // [CAMBIO Jose] Si el cliente no pasa función de respuesta, no falla: simplemente no se responde.
-        const responder = typeof respuesta === 'function' ? respuesta : () => {};
+        const responder = typeof respuesta === 'function' ? respuesta : () => { };
 
         // [CAMBIO Jose] En cada error, además del console.log de Miguel, se responde al cliente
         // con un mensaje que la vista de Entrada puede mostrar tal cual (en catalán, como la interfaz).
@@ -116,8 +119,8 @@ io.on('connection', (socket) => {
         jugadores.set(socket.id, jugador);
 
         // Enviamos al jugador la lista de todos los jugadores registrados
-    socket.emit(EVENTOS.LISTA_JUGADORES, Array.from(jugadores.values()));
-        
+        socket.emit(EVENTOS.LISTA_JUGADORES, Array.from(jugadores.values()));
+
         // Avisamos a los demás jugadores de que alguien acaba de entrar
         for (const [id] of jugadores) {
             if (id !== socket.id) {

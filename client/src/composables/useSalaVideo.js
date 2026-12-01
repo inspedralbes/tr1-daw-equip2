@@ -1,0 +1,229 @@
+// Videotrucada en malla (un RTCPeerConnection per cada altre participant) amb
+// la senyalització passant pel servidor de Socket.IO (JOR-01).
+//
+// Ús:
+//   const { local, remots, dins, error, unirse, sortir } = useSalaVideo(socket)
+//   await unirse('taula-1', 'Jordi')
+//
+// Regla clau: el nouvingut és qui truca (envia l'oferta) a tots els qui ja hi
+// són. Així dues persones mai es creuen ofertes.
+// El socket el crea qui crida el composable (JAN-04: un únic servei de Socket.IO).
+// Esdeveniments documentats a doc/protocol-webrtc.md.
+
+import { markRaw, onUnmounted, ref } from 'vue'
+
+// Només STUN. El TURN s'afegirà amb les credencials temporals (JOR-05).
+const ICE_PER_DEFECTE = [{ urls: 'stun:stun.l.google.com:19302' }]
+
+const MISSATGES_ERROR = {
+  SALA_PLENA: 'La sala és plena (màxim 6 persones).',
+  DADES_INVALIDES: 'El nom o la sala no són vàlids.',
+}
+
+const ESTATS = {
+  connected: 'connectat',
+  failed: 'fallada',
+  disconnected: 'desconnectat',
+  closed: 'tancada',
+}
+
+export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
+  const local = ref(null) // el nostre stream (null si no tenim càmera ni micro)
+  const remots = ref([]) // [{ id, nom, stream, estat }]
+  const dins = ref(false)
+  const error = ref('')
+
+  // Estat intern que Vue no ha de vigilar: id -> { pc, candidatsPendents, remotaFeta }
+  const connexions = new Map()
+  let streamLocal = null
+
+  // ---------- Mitjans locals ----------
+
+  async function obrirMitjans() {
+    // Si la càmera és ocupada (p. ex. una altra pestanya a Windows) provem només l'àudio.
+    // Si tampoc, entrem sense mitjans propis i només rebem.
+    for (const restriccions of [{ video: true, audio: true }, { audio: true }]) {
+      try {
+        streamLocal = await navigator.mediaDevices.getUserMedia(restriccions)
+        break
+      } catch {
+        streamLocal = null
+      }
+    }
+    // markRaw: Vue no ha d'embolcallar un MediaStream en un proxy (srcObject el rebutjaria).
+    local.value = streamLocal ? markRaw(streamLocal) : null
+  }
+
+  function aturarMitjans() {
+    streamLocal?.getTracks().forEach((pista) => pista.stop())
+    streamLocal = null
+    local.value = null
+  }
+
+  // ---------- Llista de remots (el que veu la interfície) ----------
+
+  function actualitza(id, canvis) {
+    const remot = remots.value.find((r) => r.id === id)
+    if (remot) Object.assign(remot, canvis)
+  }
+
+  // ---------- Connexions ----------
+
+  function crearConnexio(id, nom, esIniciador) {
+    const pc = new RTCPeerConnection({ iceServers })
+    const connexio = { pc, candidatsPendents: [], remotaFeta: false }
+    connexions.set(id, connexio)
+    remots.value.push({ id, nom, stream: null, estat: 'connectant' })
+
+    streamLocal?.getTracks().forEach((pista) => pc.addTrack(pista, streamLocal))
+
+    // Qui truca i no té càmera o micro ha de demanar igualment rebre'ls, o l'oferta
+    // no portaria aquestes línies. Qui respon no ho necessita: les agafa de l'oferta.
+    if (esIniciador) {
+      if (!streamLocal?.getVideoTracks().length)
+        pc.addTransceiver('video', { direction: 'recvonly' })
+      if (!streamLocal?.getAudioTracks().length)
+        pc.addTransceiver('audio', { direction: 'recvonly' })
+    }
+
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) socket.emit('webrtc:ice', { to: id, candidate: candidate.toJSON() })
+    }
+
+    pc.ontrack = ({ track, streams }) => {
+      actualitza(id, { stream: markRaw(streams[0] ?? new MediaStream([track])) })
+    }
+
+    pc.onconnectionstatechange = () => {
+      const estat = ESTATS[pc.connectionState]
+      if (estat) actualitza(id, { estat })
+    }
+
+    return connexio
+  }
+
+  function tancarConnexio(id) {
+    const connexio = connexions.get(id)
+    if (!connexio) return
+    connexio.pc.onconnectionstatechange = null
+    connexio.pc.close()
+    connexions.delete(id)
+    remots.value = remots.value.filter((r) => r.id !== id)
+  }
+
+  // Els candidats ICE poden arribar abans que la descripció remota: es guarden i s'apliquen després.
+  async function aplicarCandidatsPendents(connexio) {
+    connexio.remotaFeta = true
+    for (const candidat of connexio.candidatsPendents.splice(0)) {
+      try {
+        await connexio.pc.addIceCandidate(candidat)
+      } catch {
+        // Un candidat que no es pot aplicar no ha de tombar la trucada.
+      }
+    }
+  }
+
+  // ---------- Senyalització (esdeveniments del servidor) ----------
+
+  // Som el nouvingut: truquem a tots els qui ja hi eren.
+  async function alRebrePeers({ peers }) {
+    for (const { id, nom } of peers) {
+      try {
+        const { pc } = crearConnexio(id, nom, true)
+        const oferta = await pc.createOffer()
+        await pc.setLocalDescription(oferta)
+        socket.emit('webrtc:offer', { to: id, sdp: { type: oferta.type, sdp: oferta.sdp } })
+      } catch (e) {
+        tancarConnexio(id)
+        error.value = `No s'ha pogut trucar a ${nom}: ${e.message}`
+      }
+    }
+  }
+
+  // Algú nou ens truca: responem.
+  async function alRebreOferta({ from, nom, sdp }) {
+    try {
+      tancarConnexio(from) // per si en quedés una de vella amb el mateix id
+      const connexio = crearConnexio(from, nom, false)
+      await connexio.pc.setRemoteDescription(sdp)
+      await aplicarCandidatsPendents(connexio)
+      const resposta = await connexio.pc.createAnswer()
+      await connexio.pc.setLocalDescription(resposta)
+      socket.emit('webrtc:answer', { to: from, sdp: { type: resposta.type, sdp: resposta.sdp } })
+    } catch (e) {
+      tancarConnexio(from)
+      error.value = `No s'ha pogut respondre a ${nom}: ${e.message}`
+    }
+  }
+
+  async function alRebreResposta({ from, sdp }) {
+    const connexio = connexions.get(from)
+    if (!connexio) return
+    try {
+      await connexio.pc.setRemoteDescription(sdp)
+      await aplicarCandidatsPendents(connexio)
+    } catch (e) {
+      error.value = `Resposta no vàlida: ${e.message}`
+    }
+  }
+
+  async function alRebreICE({ from, candidate }) {
+    const connexio = connexions.get(from)
+    if (!connexio || !candidate) return
+    if (!connexio.remotaFeta) {
+      connexio.candidatsPendents.push(candidate)
+      return
+    }
+    try {
+      await connexio.pc.addIceCandidate(candidate)
+    } catch {
+      // Vegeu aplicarCandidatsPendents.
+    }
+  }
+
+  function alMarxar({ id }) {
+    tancarConnexio(id)
+  }
+
+  function alError({ codi }) {
+    error.value = MISSATGES_ERROR[codi] ?? codi
+    sortir()
+  }
+
+  const escoltes = {
+    'webrtc:peers': alRebrePeers,
+    'webrtc:offer': alRebreOferta,
+    'webrtc:answer': alRebreResposta,
+    'webrtc:ice': alRebreICE,
+    'webrtc:peer-left': alMarxar,
+    'webrtc:error': alError,
+  }
+
+  // ---------- API pública ----------
+
+  async function unirse(sala, nom) {
+    if (dins.value) return
+    dins.value = true
+    error.value = ''
+    await obrirMitjans()
+    if (!dins.value) {
+      // L'usuari ha sortit mentre esperàvem el permís de la càmera.
+      aturarMitjans()
+      return
+    }
+    for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.on(esdeveniment, funcio)
+    socket.emit('webrtc:join', { sala, nom })
+  }
+
+  function sortir() {
+    if (dins.value) socket.emit('webrtc:leave')
+    for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.off(esdeveniment, funcio)
+    for (const id of connexions.keys()) tancarConnexio(id)
+    aturarMitjans()
+    dins.value = false
+  }
+
+  onUnmounted(sortir)
+
+  return { local, remots, dins, error, unirse, sortir }
+}

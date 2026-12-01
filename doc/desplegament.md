@@ -141,6 +141,7 @@ git push origin v0.2.0
 ```
 
 4. GitHub Actions el desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)).
+5. Només la primera vegada que l'esquema de la BD (JOR-02) arriba a `main`: [crear les taules](#crear-les-taules-a-producció-un-sol-cop).
 
 **El primer cop al servidor** (fet el 30/11, a `/opt/casinoplaza`). El repositori ara és públic, així que el `git clone` funciona sense credencials. Si tornés a ser privat, caldria un *token* de GitHub amb permís de només lectura.
 
@@ -203,11 +204,37 @@ El workflow només funciona si `desplegar.yml` és a la branca per defecte (`dev
 
 Per veure els últims desplegaments: `tail /var/log/casinoplaza-desplegaments.log`.
 
+## Base de dades a producció (HUG-08)
+
+- A producció només es munta [`docker/mysql/init/01-esquema.sql`](../docker/mysql/init/01-esquema.sql). El fitxer `02-dades-prova.sql` és només per a desenvolupament: té usuaris amb una contrasenya coneguda i no ha d'arribar mai al servidor.
+- MySQL executa l'esquema només el primer cop, quan el volum és buit. Si s'afegeix un altre fitxer d'esquema, s'ha d'afegir també al `docker-compose.prod.yml`, i al servidor s'aplica a mà, perquè la BD ja existeix.
+- Les dades es guarden al volum `casinoplaza-prod_db_data` i es conserven entre desplegaments.
+
+### Crear les taules a producció (un sol cop)
+
+El volum de la BD de producció es va crear el 30/11, quan encara no hi havia esquema, i està buit. Quan l'esquema arribi a `main` i GitHub Actions hagi desplegat la versió, s'esborra el volum i MySQL el torna a crear amb les taules:
+
+```bash
+cd /opt/casinoplaza
+
+# abans d'esborrar res, comprovar que la bd és buida: ha de sortir 0
+docker compose -f docker-compose.prod.yml exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = \"$MYSQL_DATABASE\""'
+
+docker compose -f docker-compose.prod.yml rm --stop --force db   # atura i esborra el contenidor de la bd
+docker volume rm casinoplaza-prod_db_data                        # només el volum de la bd, el de les fotos no es toca
+docker compose -f docker-compose.prod.yml up -d --wait           # mysql crea el volum i executa l'esquema
+
+# han de sortir les 5 taules, i 0 usuaris (sense dades de prova)
+docker compose -f docker-compose.prod.yml exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SHOW TABLES; SELECT COUNT(*) FROM usuaris;"'
+```
+
+Si la primera comprovació no surt 0, **no s'esborra el volum**: vol dir que ja hi ha dades, i l'esquema s'ha d'aplicar d'una altra manera.
+
 ## Pròxims passos (sprint 2)
 
 | Història | Què |
 |---|---|
 | HUG-06 | Fet el 30/11 (v0.1.0). Falta comprovar que la càmera s'obre des d'un altre ordinador, quan hi hagi la videotrucada a `main` |
 | HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
-| HUG-08 | Producció des de `main`: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i còpia de seguretat de la BD |
+| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema. Falta: crear les taules al servidor quan l'esquema arribi a `main`, i la còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
