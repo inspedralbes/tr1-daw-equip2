@@ -57,7 +57,7 @@ function configurarJugadores(io, socket) {
         if (nombreOcupado) {
             return responderRegistro({
                 ok: false,
-                error: "Aquest nom ja està en ús. Tria'n un altre."
+                error: 'Aquest nom ja està en ús. Tria un altre.'
             });
         }
 
