@@ -1,6 +1,6 @@
 # Desplegament
 
-> **Estat (30/11):** la **v0.1.0** està desplegada a **https://g2.daw.inspedralbes.cat**, amb HTTPS i el tallafocs actiu. Les versions noves de `main` es despleguen soles amb GitHub Actions (HUG-10), un cop configurada la clau.
+> **Estat (01/12):** l'última versió de `main` està desplegada a **https://g2.daw.inspedralbes.cat**, amb HTTPS i el tallafocs actiu. Quan es fusiona `dev` a `main`, GitHub Actions posa el tag de la versió i la desplega sol (HUG-10).
 
 ## Entorns
 
@@ -130,18 +130,10 @@ Per a l'equip:
 
 **Per publicar una versió** (en Hugo, com a release manager):
 
-1. PR de `dev` a `main`, quan `dev` ja s'ha provat en local. Ha de tenir l'aprovació i la CI en verd.
+1. PR de `dev` a `main`, quan `dev` ja s'ha provat en local. Ha de tenir l'aprovació i la CI en verd. **El títol de la PR porta la versió**, p. ex. «Versió v0.2.0».
 2. Es fusiona amb **«Create a merge commit»**, no amb «Squash and merge». Si es fa squash, `main` i `dev` deixen de tenir el mateix historial i la PR següent de `dev` a `main` surt plena de conflictes.
-3. Es posa el tag de la versió:
-
-```bash
-git switch main && git pull
-git tag v0.2.0
-git push origin v0.2.0
-```
-
-4. GitHub Actions el desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)).
-5. Només la primera vegada que l'esquema de la BD (JOR-02) arriba a `main`: [crear les taules](#crear-les-taules-a-producció-un-sol-cop).
+3. GitHub Actions posa el tag, crea la *release* i ho desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)). No cal fer res a mà.
+4. Només la primera vegada que l'esquema de la BD (JOR-02) arriba a `main`: [crear les taules](#crear-les-taules-a-producció-un-sol-cop).
 
 **El primer cop al servidor** (fet el 30/11, a `/opt/casinoplaza`). El repositori ara és públic, així que el `git clone` funciona sense credencials. Si tornés a ser privat, caldria un *token* de GitHub amb permís de només lectura.
 
@@ -176,7 +168,12 @@ L'script baixa l'última versió de `main`, aixeca els contenidors i espera que 
 
 ## Desplegament automàtic (HUG-10)
 
-Quan es fusiona `dev` a `main`, la CI s'executa a `main`. Si passa, el workflow [`desplegar.yml`](../.github/workflows/desplegar.yml) entra al servidor per SSH i executa [`deploy/desplegar.sh`](../deploy/desplegar.sh). També es pot llançar a mà: **Actions → Desplegar → Run workflow**.
+Quan es fusiona `dev` a `main`, la CI s'executa a `main`. Si passa, el workflow [`desplegar.yml`](../.github/workflows/desplegar.yml) fa dues coses:
+
+1. **Posa el tag i crea la *release*** a GitHub, amb la llista de les PR que hi ha entrat des de la versió anterior. La versió surt del títol de la PR de `dev` a `main` (p. ex. «Versió v0.2.0»). Si el títol no en porta, o la versió ja existeix, puja l'últim número del tag anterior (`v0.1.1` → `v0.1.2`). Si el commit ja té tag, no fa res.
+2. **Desplega:** entra al servidor per SSH i executa [`deploy/desplegar.sh`](../deploy/desplegar.sh). Com que el tag ja hi és, el registre del servidor apunta la versió amb el seu nom. Si el tag falla, es desplega igualment.
+
+També es pot llançar a mà: **Actions → Desplegar → Run workflow**. Fa el mateix amb l'últim commit de `main`, i si ja té tag només el torna a desplegar.
 
 - **Seguretat:** GitHub fa servir una clau SSH pròpia, que al servidor està limitada amb `restrict,command=…`. Amb aquesta clau només es pot executar l'script de desplegament: ni obrir una terminal ni fer res més. Si algú la robés, l'únic que podria fer és tornar a desplegar `main`.
 - **Servidor de confiança:** la clau pública del servidor està fixada al workflow. Si algun dia no coincideix, la connexió s'atura.
