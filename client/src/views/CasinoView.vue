@@ -1,6 +1,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import PhaserCanvas from '@/components/PhaserCanvas.vue'
 
 const router = useRouter()
 
@@ -15,7 +16,7 @@ const router = useRouter()
     </div>
 
     <div class="casino__game" aria-label="Espai del casino">
-      <p>Aquí anirà el mapa de Phaser</p>
+      <PhaserCanvas />
     </div>
   </div>
 </template>

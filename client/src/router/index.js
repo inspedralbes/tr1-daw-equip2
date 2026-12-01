@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useSesionStore } from '@/stores/sesion'
 
 // Les vistes es carreguen sota demanda perquè la de Casino (amb Phaser) no pesi a l'entrada.
 const routes = [
@@ -12,13 +13,13 @@ const routes = [
     path: '/lobby',
     name: 'lobby',
     component: () => import('@/views/LobbyView.vue'),
-    meta: { title: 'Lobby' },
+    meta: { title: 'Lobby', requiereSesion: true },
   },
   {
     path: '/casino',
     name: 'casino',
     component: () => import('@/views/CasinoView.vue'),
-    meta: { title: 'Casino' },
+    meta: { title: 'Casino', requiereSesion: true },
   },
   {
     path: '/resum',
@@ -42,7 +43,13 @@ const router = createRouter({
   routes,
 })
 
-// TODO (JAN-02): protegir lobby, casino i resum si no hi ha usuari a l'store de sessió.
+// Protección de rutas (JAN-02): sin haber entrado no se puede ir al lobby ni al casino,
+// y si ya has entrado, la Entrada te lleva al lobby.
+router.beforeEach((to) => {
+  const sesion = useSesionStore()
+  if (to.meta.requiereSesion && !sesion.haEntrado) return { name: 'entrada' }
+  if (to.name === 'entrada' && sesion.haEntrado) return { name: 'lobby' }
+})
 
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · CasinoPlaza` : 'CasinoPlaza'
