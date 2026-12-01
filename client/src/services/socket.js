@@ -65,3 +65,15 @@ export function desconectar() {
 export function emitir(evento, datos) {
   socket.emit(evento, datos)
 }
+
+// Envía un evento y espera la respuesta del servidor (ACK).
+// Si el servidor no responde dentro del tiempo establecido,
+// la promesa se rechaza con un error.
+export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
+  return new Promise((resolve, reject) => {
+    socket.timeout(esperaMs).emit(evento, datos, (error, respuesta) => {
+      if (error) reject(error)
+      else resolve(respuesta)
+    })
+  })
+}

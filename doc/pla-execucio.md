@@ -38,7 +38,7 @@ Pla de treball de 3 setmanes (del 23 de novembre a l'11 de desembre de 2026) per
 | Sprint | Ha de funcionar | Versió |
 |---|---|---|
 | **S1 · Obrim portes** | `docker compose up` aixeca tot en local. S'entra amb nom i avatar, el lobby mostra els connectats en temps real, i al mapa es veuen el propi avatar i els dels altres movent-se. Qui es desconnecta desapareix. GitFlow i CI en marxa | v0.1.0 |
-| **S2 · Seu a la taula** | Registre i login. Previsualització de la càmera. Seure a una taula obre la videotrucada amb els botons de micro, càmera i sortir. Panell de presència, xat general i de taula, escurabutxaques interactiva i foto de perfil. Staging a l'institut amb HTTPS i TURN | v0.2.0 |
+| **S2 · Seu a la taula** | Registre i login. Previsualització de la càmera. Seure a una taula obre la videotrucada amb els botons de micro, càmera i sortir. Panell de presència, xat general i de taula, escurabutxaques interactiva i foto de perfil. Primer desplegament a producció (`main`) amb HTTPS i TURN | v0.2.0 |
 | **S3 · Fem joc** | Ruleta multijugador amb les fitxes desades a la BD. Trucada de proximitat al bar, reconnexió en 30 s, resum i rànquing, i sons. Producció i demo | v1.0.0 |
 | **Stretch** | Sala VIP privada amb crupier (silenciar i expulsar). Només si l'MVP del S3 ja és a `dev` | — |
 
@@ -86,7 +86,7 @@ Les estimacions són el temps de **programar i provar** cada història. Si una h
 
 | | Sprint 1 · Obrim portes | Sprint 2 · Seu a la taula | Sprint 3 · Fem joc |
 |---|---|---|---|
-| **Hugo** | Repositori i GitFlow, `docker compose` de desenvolupament, CI, sol·licitud del servidor | Nginx de producció, HTTPS i staging a l'institut, coturn · 2 h de suport | Producció, seguretat del desplegament, README, proves E2E i release · 2 h de suport |
+| **Hugo** | Repositori i GitFlow, `docker compose` de desenvolupament, CI, sol·licitud del servidor | Nginx de producció, HTTPS, primer desplegament de `main` i coturn · 2 h de suport | Producció, seguretat del desplegament, README, proves E2E i release · 2 h de suport |
 | **Miguel** | Esquelet del servidor, constants i protocol, entrar i sortir, moviment | Zones i proximitat, xat, autenticació, escurabutxaques | Ruleta, reconnexió, caixa, seguretat |
 | **Jose Andres** | Esquelet Vue, Entrada, Lobby, stores | Càmera, vista Casino i presència, xat, login | Panell de la ruleta, Resum, avisos, perfil i rànquing, usabilitat |
 | **Ricardo** | Mapa, escena i avatar, bus Vue ↔ Phaser, avatars remots | Zones, indicadors, escurabutxaques, credencials TURN | Ruleta animada, caixa, sons, rendiment |
@@ -105,9 +105,9 @@ El detall de cada història (criteris d'acceptació, tasques amb hores i pistes)
 | **Dv 27/11** | Moviment i avatars remots integrats, i BD a `dev`. **Review i retro del S1 → v0.1.0** | Miguel, Ricardo, Jordi · Tots · Hugo |
 | **Dl 30/11** | Planning del S2 | Tots |
 | Dt 01/12 | Zones i proximitat al servidor | Miguel |
-| Dc 02/12 | Autenticació a `dev`. Staging amb HTTPS a l'institut | Miguel · Hugo |
+| Dc 02/12 | Autenticació a `dev`. Primer desplegament de `main` amb HTTPS a l'institut | Miguel · Hugo |
 | Dj 03/12 | Login a la interfície. Trucada de taula. TURN i credencials temporals | Jose Andres · Jordi · Hugo i Ricardo |
-| **Dv 04/12** | **Review i retro del S2 → v0.2.0** a staging i a `main` | Tots · Hugo |
+| **Dv 04/12** | **Review i retro del S2 → v0.2.0** a `main` i a producció | Tots · Hugo |
 | **Dl 07/12** | Planning del S3 i acord del format de dades de la ruleta (si és pont, es fa divendres 4 després de la retro) | Tots |
 | Dt 08/12 | **Festiu** | — |
 | Dc 09/12 | Ruleta al servidor i estadístiques a `dev` | Miguel · Jordi |
@@ -166,7 +166,7 @@ Quan algú depèn d'una altra persona, treballa mentrestant amb **dades simulade
 | Dv 27/11 | Moviment (MIG-04) i base de dades (JOR-02) | Miguel · Jordi | Ricardo (RIC-04) · Miguel (MIG-07, MIG-11) |
 | Dt 01/12 | Zones i proximitat (MIG-05) | Miguel | Jordi (JOR-03), Ricardo (RIC-05), Jose Andres (JAN-06) |
 | Dc 02/12 | Autenticació (MIG-07) | Miguel | Jose Andres (JAN-08), Miguel (MIG-08), Jordi (JOR-06) |
-| Dc 02/12 | Staging amb HTTPS (HUG-06) | Hugo | Tots, per provar la càmera entre ordinadors |
+| Dc 02/12 | Primer desplegament de `main` amb HTTPS (HUG-06) | Hugo | Tots, per provar la càmera entre ordinadors |
 | Dj 03/12 | TURN (HUG-07) i credencials temporals (RIC-13) | Hugo · Ricardo | Jordi (JOR-05) |
 | Dj 03/12 | Panell de vídeo (JOR-04) | Jordi | Ricardo (RIC-06) |
 | Planning del S3 | Format de dades de la ruleta acordat | Miguel, Ricardo, Jose Andres | MIG-09, RIC-09, JAN-09 |
@@ -182,7 +182,7 @@ Quan algú s'encalla més d'una hora en una dependència o en una integració, h
 
 | Risc | Probabilitat | Impacte | Prevenció o pla B | Responsable |
 |---|---|---|---|---|
-| El servidor de l'institut arriba tard o sense els ports demanats | Alta | Alt | Sol·licitud el dilluns 23 (HUG-04). Mentrestant, staging en un portàtil amb mkcert | Hugo |
+| El servidor de l'institut arriba tard o sense els ports demanats | Alta | Alt | Resolt el 30/11: servidor g2 amb domini, HTTPS i els ports oberts (HUG-04) | Hugo |
 | El tallafocs bloqueja l'UDP i el vídeo no connecta entre xarxes | Mitjana | Alt | TURN també per TCP/443 (HUG-07). Provar-ho aviat amb dades mòbils | Hugo, Jordi |
 | La integració arriba tard perquè cadascú treballa aïllat | Mitjana | Alt | Dates límit internes, PR petites i integració a `dev` cada dia | Tots |
 | Un canvi al protocol trenca el client o el servidor | Mitjana | Mitjà | Constants compartides (MIG-02) i el protocol s'actualitza al mateix PR | Miguel |
@@ -198,7 +198,7 @@ Una història només es tanca a Taiga quan:
 - [ ] El codi és en una branca `feature/<ID>-descripcio` i entra a `dev` per una pull request amb la plantilla omplerta.
 - [ ] La PR l'ha aprovada el revisor assignat (o un altre membre si no hi és). Les de MIG-05, MIG-07, JOR-03 i MIG-09 les revisa, a més, en Hugo.
 - [ ] La CI passa (lint i build).
-- [ ] Funciona amb `docker compose up` en local i, a partir del sprint 2, a staging.
+- [ ] Funciona amb `docker compose up` en local, sobre la branca `dev` actualitzada.
 - [ ] Si canvia algun esdeveniment, `doc/protocol.md` s'ha actualitzat al mateix PR.
 - [ ] Tots els criteris d'acceptació estan marcats a Taiga.
 - [ ] No hi ha errors a la consola ni `console.log` de depuració.

@@ -45,3 +45,17 @@ Tots els colors, tipografies i espais són variables CSS a `src/assets/styles/th
 
 - `BaseButton`: prop `variant` = `primary` (daurat), `secondary` o `danger`.
 - `BaseCard`: prop `title` i slots `header`, per defecte i `footer`.
+
+## Stores (Pinia) i servei de socket
+
+Els components només llegeixen els stores i en criden les accions. L'únic fitxer que parla amb el servidor és `src/services/socket.js`, que passa als stores els esdeveniments que arriben.
+
+| Store       | Fitxer                    | Què guarda                                                                                                                                                                 |
+| ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sesion`    | `src/stores/sesion.js`    | El jugador actual: id del socket, nom, avatar, color, token (sprint 2), saldo de fitxes (sprint 3), si està connectat i l'últim error. Accions: `entrar(datos)`, `salir()` |
+| `jugadores` | `src/stores/jugadores.js` | Els jugadors connectats, indexats per id, amb el seu estat (`lobby` o `casino`). Getters: `lista`, `total`, `enCasino`                                                     |
+| `llamada`   | `src/stores/llamada.js`   | La videotrucada actual: zona, participants, micro i càmera. Els `MediaStream` no es guarden aquí                                                                           |
+
+Els noms dels esdeveniments són a `src/services/eventos.js`, una còpia de `shared/eventos.js` (Miguel). Si en canvia un, cal canviar l'altre. No s'importa directament perquè el contenidor del client només veu `client/` i perquè `shared/eventos.js` fa servir CommonJS.
+
+La URL del servidor surt de `VITE_SERVER_URL` (la posa Docker). Si no hi és, es fa servir `http://localhost:3000`.

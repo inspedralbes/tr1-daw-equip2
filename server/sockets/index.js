@@ -1,5 +1,6 @@
 // Importamos la configuración de los eventos de jugadores.
 const { configurarJugadores } = require('./jugadores');
+const registrarSenyalitzacio = require('../../senyalitzacio-webrtc');
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
@@ -11,6 +12,7 @@ function configurarSockets(io) {
 
         // Delegamos la gestión del jugador a su propio módulo.
         configurarJugadores(io, socket);
+        registrarSenyalitzacio(io, socket);
     });
 }
 

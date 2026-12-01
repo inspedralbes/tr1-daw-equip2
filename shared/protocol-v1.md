@@ -18,7 +18,7 @@ Cada jugador registrat tindrà les dades següents:
 
 - `id`: identificador únic generat pel servidor mitjançant `socket.id`.
 - `nombre`: nom del jugador proporcionat pel client.
-- `avatar`: identificador de l'avatar seleccionat.
+- `avatar`: identificador de l'avatar seleccionat. La llista d'avatars disponibles s'ha d'acordar amb la implementació de Phaser.
 - `color`: color del jugador en format hexadecimal.
 
 Exemple:
@@ -80,6 +80,15 @@ Registre rebutjat:
 ```
 
 El servidor utilitza aquesta resposta per comunicar al client si el registre s'ha completat correctament.
+
+Errors possibles que pot retornar el servidor:
+
+- `Ja estàs registrat.`
+- `Dades de registre no vàlides.`
+- `El nom ha de tenir entre 2 i 20 caràcters.`
+- `Aquest nom ja està en ús. Tria'n un altre.`
+- `Tria un avatar.`
+- `Tria un color.`
 
 ### 3.2. listaJugadores
 

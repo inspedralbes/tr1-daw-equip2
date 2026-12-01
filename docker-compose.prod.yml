@@ -1,0 +1,78 @@
+# produccio al servidor g2 (HUG-05)
+#
+#   cp .env.prod.example .env      (nomes el primer cop, i canviar les contrasenyes)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# l'https el fa el nginx del servidor (deploy/nginx/casinoplaza.conf), que envia les peticions
+# als ports de sota. nomes escolten a 127.0.0.1: des de fora no s'hi pot arribar directament.
+
+name: casinoplaza-prod
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: docker/server.prod.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-3000}:3000"
+    environment:
+      PORT: 3000
+      CLIENT_ORIGIN: ${PUBLIC_URL:?Falta PUBLIC_URL al .env}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE al .env}
+      DB_USER: ${MYSQL_USER:?Falta MYSQL_USER al .env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD al .env}
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # encara no hi ha /api/health (MIG-01): de moment es mira que socket.io contesti
+      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:3000/socket.io/?EIO=4&transport=polling' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  client:
+    build:
+      context: ./client
+      dockerfile: ../docker/client.prod.Dockerfile
+      args:
+        VITE_SERVER_URL: ${PUBLIC_URL:?Falta PUBLIC_URL al .env}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CLIENT_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # sense ports: nomes hi arriba el servidor, per la xarxa interna de docker
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD al .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE al .env}
+      MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER al .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD al .env}
+    volumes:
+      - db_data:/var/lib/mysql
+      # a produccio nomes l'esquema: 02-dades-prova.sql te usuaris amb una contrasenya coneguda
+      # s'executa nomes el primer cop, amb el volum buit (JOR-02). si n'hi ha un altre, s'afegeix aqui
+      - ./docker/mysql/init/01-esquema.sql:/docker-entrypoint-initdb.d/01-esquema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  db_data:
+  uploads:

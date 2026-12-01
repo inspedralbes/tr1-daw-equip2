@@ -1,0 +1,5 @@
+# Al repositori els fitxers de text es guarden amb salts de línia LF
+* text=auto
+
+# Els scripts de shell s'executen dins de contenidors Linux: sempre LF, també a Windows
+*.sh text eol=lf
