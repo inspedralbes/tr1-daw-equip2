@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { eventBus } from '../services/eventBus.js';
+import { Multiplayer } from './Multiplayer.js';
 
 export class CasinoScene extends Phaser.Scene {
 
@@ -91,6 +92,17 @@ export class CasinoScene extends Phaser.Scene {
 
 eventBus.on('perfil:local', this.rebrePerfil);
 
+// Inicialitzem el multijugador
+this.multijugador = new Multiplayer(this);
+
+this.events.once('shutdown', () => {
+    this.multijugador.destroy();
+});
+
+this.events.once('destroy', () => {
+    this.multijugador.destroy();
+});
+
 eventBus.emit('preparat');
 
 // Eliminem el listener quan es destrueix l'escena
@@ -158,5 +170,8 @@ this.events.once('destroy', () => {
         }
         // Actualitzem la posició de l'etiqueta del jugador
         this.etiqueta.setPosition(this.jugador.x, this.jugador.y - 30);
+
+        this.multijugador.actualitzar();
+        
     }
 }
