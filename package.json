@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "eslint server shared",
-    "lint:fix": "eslint server shared --fix"
+      "test": "echo \"Error: no test specified\" && exit 1",
+      "lint": "eslint server shared",
+      "lint:fix": "eslint server shared --fix",
+      "dev": "node --env-file=.env server/server.js"
   },
   "keywords": [],
   "author": "",
