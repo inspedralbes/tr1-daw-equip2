@@ -27,6 +27,13 @@ const routes = [
     component: () => import('@/views/ResumView.vue'),
     meta: { title: 'Resum' },
   },
+  // Prova temporal de la videotrucada (JOR-01). S'eliminarà quan JOR-03 la substitueixi.
+  {
+    path: '/prova-video',
+    name: 'prova-video',
+    component: () => import('@/views/ProvaVideoView.vue'),
+    meta: { title: 'Prova de vídeo' },
+  },
   // Qualsevol ruta desconeguda torna a l'entrada.
   { path: '/:pathMatch(.*)*', redirect: { name: 'entrada' } },
 ]

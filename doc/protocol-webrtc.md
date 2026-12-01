@@ -1,0 +1,73 @@
+# Protocol de senyalització WebRTC (JOR-01)
+
+Aquest document és la part de WebRTC del protocol de comunicació. Quan en Miguel publiqui `doc/protocol.md` (MIG-02), s'hi ha d'integrar o enllaçar.
+
+El **vídeo no passa pel servidor**: viatja directe entre navegadors. El servidor de Socket.IO només reenvia l'oferta, la resposta i els candidats ICE entre usuaris de la **mateixa sala de vídeo**.
+
+- Servidor: `senyalitzacio-webrtc.js` (carregat des de `server.js`).
+- Client: `client/src/composables/useSalaVideo.js` (usa el socket que li passes; no en crea cap).
+
+## Com funciona
+
+La trucada és en **malla**: cada persona té una connexió amb cada una de les altres (màxim 6 per sala). **El nouvingut truca** a tots els qui ja hi són, i així mai es creuen dues ofertes.
+
+```
+Nouvingut (N)                 Servidor                    Present (P)
+     │── webrtc:join ───────────►│                              │
+     │◄── webrtc:peers [P] ──────│                              │
+     │── webrtc:offer {to:P} ───►│── webrtc:offer {from:N} ────►│
+     │◄─ webrtc:answer {from:P} ─│◄── webrtc:answer {to:N} ─────│
+     │◄──────────── webrtc:ice (en els dos sentits) ───────────►│
+     │════════════ vídeo i àudio, directe ══════════════════════│
+```
+
+## Client → servidor
+
+| Esdeveniment | Payload | Què fa |
+|---|---|---|
+| `webrtc:join` | `{ sala: string (1-50), nom: string (1-20) }` | Entra a la sala de vídeo. Si ja era en una altra, en surt. Resposta: `webrtc:peers` o `webrtc:error` |
+| `webrtc:leave` | — | Surt de la sala. Els altres reben `webrtc:peer-left` |
+| `webrtc:offer` | `{ to: socketId, sdp: { type, sdp } }` | Oferta per a un membre de la sala |
+| `webrtc:answer` | `{ to: socketId, sdp: { type, sdp } }` | Resposta a una oferta |
+| `webrtc:ice` | `{ to: socketId, candidate: { candidate, sdpMid, sdpMLineIndex, usernameFragment } }` | Candidat ICE |
+
+## Servidor → client
+
+| Esdeveniment | Payload | Quan |
+|---|---|---|
+| `webrtc:peers` | `{ sala, peers: [{ id, nom }] }` | Només al nouvingut, amb qui ja hi era. Pot ser buit |
+| `webrtc:peer-left` | `{ id }` | A tota la sala quan algú surt o es desconnecta |
+| `webrtc:offer` | `{ from, nom, sdp }` | Oferta reenviada. Porta el `nom` de qui truca |
+| `webrtc:answer` | `{ from, sdp }` | Resposta reenviada |
+| `webrtc:ice` | `{ from, candidate }` | Candidat reenviat |
+| `webrtc:error` | `{ codi }` | `DADES_INVALIDES` (sala o nom buits o massa llargs) · `SALA_PLENA` (ja hi ha 6 persones) |
+
+## Regles del servidor
+
+- Un senyal només es reenvia si **qui l'envia i qui el rep són a la mateixa sala**. Si no, s'ignora en silenci.
+- Qui no ha fet `webrtc:join` no pot enviar senyals.
+- `from` el posa el servidor (és el `socket.id` real), mai el client: no es pot suplantar ningú.
+- Si es desconnecta, el servidor avisa la sala amb `webrtc:peer-left`.
+
+## Sense càmera ni micro
+
+Si `getUserMedia` falla (permís denegat o càmera ocupada), primer es prova només l'àudio i, si tampoc, s'entra **només rebent**. La trucada funciona igualment.
+
+## Com provar-ho (dos navegadors)
+
+1. `docker compose up` i obre `http://localhost:5173/prova-video` en dues finestres.
+2. Posa noms diferents, la **mateixa sala**, i prem *Entra a la trucada*. Cada finestra ha de veure l'altra.
+
+Amb una sola webcam a Windows, la segona finestra no la podrà obrir. Per provar amb càmeres simulades, obre Chrome amb un perfil a part (si Chrome ja és obert, ignora els paràmetres):
+
+```
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --user-data-dir=%TEMP%\chrome-prova http://localhost:5173/prova-video
+```
+
+## Pendent (històries següents)
+
+- **JOR-03:** `webrtc:join` es farà a partir dels esdeveniments de zona de MIG-05, no d'un botó.
+- **JOR-04:** botons de micro i càmera, i enviament de l'estat al servidor.
+- **JOR-05:** `iceServers` amb TURN i credencials temporals (`useSalaVideo(socket, { iceServers })` ja els accepta).
+- **MIG-02:** moure els noms d'aquests esdeveniments a `shared/eventos.js`.
+- Reconnexió si cau el socket (JOR-10): ara, si el servidor es reinicia, cal tornar a entrar.
