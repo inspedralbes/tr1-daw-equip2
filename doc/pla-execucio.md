@@ -76,7 +76,7 @@ Les estimacions són el temps de **programar i provar** cada història. Si una h
 
 | Persona | Responsabilitat | Revisa les PR de |
 |---|---|---|
-| **Hugo** | Desplegament: GitFlow i protecció de branques, Docker i Compose, Nginx, HTTPS, servidor TURN, CI/CD i el servidor de l'institut. És el *release manager*: fusiona `dev` → `main` i posa el tag al final de cada sprint. **Suport transversal**: és la primera persona a qui s'acudeix quan algú s'encalla, i el segon revisor de les històries crítiques | Jordi (i, com a segon revisor, MIG-05, MIG-07, JOR-03 i MIG-09) |
+| **Hugo** | Desplegament: GitFlow i protecció de branques, Docker i Compose, Nginx, HTTPS, servidor TURN, CI/CD i el servidor de l'institut. És el *release manager*: fusiona `dev` → `main` al final de cada sprint (el tag i el desplegament els fa GitHub Actions). **Suport transversal**: és la primera persona a qui s'acudeix quan algú s'encalla, i el segon revisor de les històries crítiques | Jordi (i, com a segon revisor, MIG-05, MIG-07, JOR-03 i MIG-09) |
 | **Miguel** | Servidor: estat de la sala, moviment, zones i proximitat, xat, autenticació, lògica de l'escurabutxaques, de la ruleta i de la caixa, reconnexió i seguretat. És l'owner del protocol | Hugo |
 | **Jose Andres** | Frontend Vue: esquelet, router, stores de Pinia, Entrada, Lobby, vista Casino, presència, xat, login, panell d'apostes, resum, perfil i usabilitat. Modera la fase de visió del kick-off | Ricardo |
 | **Ricardo** | Espai 2D: mapa amb Tiled, escena, avatars locals i remots, zones, indicadors, escurabutxaques, ruleta animada, caixa, sons i rendiment. Peça de backend: credencials temporals del TURN (RIC-13) | Jose Andres |
@@ -213,7 +213,7 @@ Una història només es tanca a Taiga quan:
 | Daily asíncrona | Cada dia abans de les 10 h, al grup de l'equip | 2′ | Tres línies: ahir, avui, bloquejos. Qui té una dependència pendent respon el mateix dia |
 | Review | Divendres | 30′ | Demo del que hi ha a `dev` comparat amb l'objectiu del sprint |
 | Retro | Divendres, després de la review | 30′ | Què ha anat bé, què millorem i una acció concreta per al sprint següent |
-| Release | Divendres, després de la retro | — | Hugo fusiona `dev` → `main` i posa el tag (v0.1.0, v0.2.0, v1.0.0) |
+| Release | Divendres, després de la retro | — | Hugo fusiona `dev` → `main` amb la versió al títol de la PR (v0.1.0, v0.2.0, v1.0.0). El tag i el desplegament són automàtics |
 
 **GitFlow**
 
