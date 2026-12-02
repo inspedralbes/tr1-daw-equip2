@@ -118,13 +118,14 @@ Els contenidors publiquen els ports només a `127.0.0.1`, així que des de fora 
 | [`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf) | Nginx del servidor: HTTPS i proxy cap als contenidors |
 | [`.env.prod.example`](../.env.prod.example) | Variables de producció. Al servidor es copia a `.env` i s'hi posen contrasenyes noves |
 
-La CI valida `docker-compose.prod.yml` i compila les dues imatges a cada PR, així que un Dockerfile trencat es veu abans d'arribar al servidor.
+La CI valida `docker-compose.prod.yml`, compila les dues imatges i aixeca els contenidors a cada PR: tots han de sortir `healthy` i `/api/health` ha de contestar. Així un Dockerfile trencat es veu abans d'arribar al servidor.
 
 Per a l'equip:
 
 - **`PUBLIC_URL`** (al `.env`) és l'adreça pública. El client la rep en compilar (`VITE_SERVER_URL`) i el servidor, com a `CLIENT_ORIGIN`. Si canvia, s'ha de tornar a compilar el client (`--build`).
 - **Fotos de perfil (JOR-06):** el servidor les ha de desar a `uploads/`, a l'arrel del projecte, i servir-les a `/uploads/`. És un volum, així que es conserven entre desplegaments.
-- **Healthcheck del servidor:** de moment comprova que Socket.IO contesti. Quan hi hagi `/api/health` (MIG-01), es canvia per aquesta ruta.
+- **Fitxer d'entrada del servidor:** `server/server.js`. Si canvia de lloc, s'ha de canviar als dos Dockerfiles del servidor (`server.dev.Dockerfile` i `server.prod.Dockerfile`): si no, el contenidor no arrenca.
+- **Healthcheck del servidor:** comprova que `/api/health` (MIG-01) contesti.
 
 ## Com es desplega
 
@@ -133,7 +134,6 @@ Per a l'equip:
 1. PR de `dev` a `main`, quan `dev` ja s'ha provat en local. Ha de tenir l'aprovació i la CI en verd. **El títol de la PR porta la versió**, p. ex. «Versió v0.2.0».
 2. Es fusiona amb **«Create a merge commit»**, no amb «Squash and merge». Si es fa squash, `main` i `dev` deixen de tenir el mateix historial i la PR següent de `dev` a `main` surt plena de conflictes.
 3. GitHub Actions posa el tag, crea la *release* i ho desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)). No cal fer res a mà.
-4. Només la primera vegada que l'esquema de la BD (JOR-02) arriba a `main`: [crear les taules](#crear-les-taules-a-producció-un-sol-cop).
 
 **El primer cop al servidor** (fet el 30/11, a `/opt/casinoplaza`). El repositori ara és públic, així que el `git clone` funciona sense credencials. Si tornés a ser privat, caldria un *token* de GitHub amb permís de només lectura.
 
@@ -209,7 +209,7 @@ Per veure els últims desplegaments: `tail /var/log/casinoplaza-desplegaments.lo
 
 ### Crear les taules a producció (un sol cop)
 
-El volum de la BD de producció es va crear el 30/11, quan encara no hi havia esquema, i està buit. Quan l'esquema arribi a `main` i GitHub Actions hagi desplegat la versió, s'esborra el volum i MySQL el torna a crear amb les taules:
+Es va fer l'01/12, amb la v0.2.0: 5 taules i cap usuari. Es deixa apuntat per si mai cal tornar-ho a fer amb la BD buida. S'esborra el volum i MySQL el torna a crear amb les taules:
 
 ```bash
 cd /opt/casinoplaza
@@ -233,5 +233,5 @@ Si la primera comprovació no surt 0, **no s'esborra el volum**: vol dir que ja 
 |---|---|
 | HUG-06 | Fet el 30/11 (v0.1.0). Falta comprovar que la càmera s'obre des d'un altre ordinador, quan hi hagi la videotrucada a `main` |
 | HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
-| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema. Falta: crear les taules al servidor quan l'esquema arribi a `main`, i la còpia de seguretat de la BD |
+| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
