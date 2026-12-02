@@ -30,8 +30,8 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      # encara no hi ha /api/health (MIG-01): de moment es mira que socket.io contesti
-      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:3000/socket.io/?EIO=4&transport=polling' || exit 1"]
+      # la ruta de salut del servidor (MIG-01)
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
