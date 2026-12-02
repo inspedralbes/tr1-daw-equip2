@@ -1,139 +1,147 @@
-// Importamos los nombres de los eventos compartidos.
 const EVENTOS = require('../../shared/eventos');
+const { SPAWN, obtenerZona } = require('../../shared/zonas');
 
-// Mapa donde almacenaremos los jugadores registrados.
-// La clave será el socket.id y el valor serán sus datos.
 const jugadores = new Map();
 
-// Función que configura los eventos relacionados con los jugadores.
 function configurarJugadores(io, socket) {
+  socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos, responder) => {
+    const responderRegistro =
+      typeof responder === 'function' ? responder : () => {};
 
-    // Registro de un nuevo jugador.
-    socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos, responder) => {
+    if (jugadores.has(socket.id)) {
+      return responderRegistro({ ok: false, error: 'Ja estàs registrat.' });
+    }
 
-        // Función para responder al cliente mediante acknowledgement.
-        const responderRegistro = typeof responder === 'function'
-            ? responder
-            : () => {};
+    if (!datos || typeof datos !== 'object' ||
+        typeof datos.nombre !== 'string') {
+      return responderRegistro({
+        ok: false,
+        error: 'Dades de registre no vàlides.'
+      });
+    }
 
-        // Evitamos que un jugador se registre dos veces.
-        if (jugadores.has(socket.id)) {
-            return responderRegistro({
-                ok: false,
-                error: 'Ja estàs registrat.'
-            });
-        }
+    const nombre = datos.nombre.trim();
 
-        // Comprobamos que los datos recibidos sean correctos.
-        if (!datos || typeof datos !== 'object') {
-            return responderRegistro({
-                ok: false,
-                error: 'Dades de registre no vàlides.'
-            });
-        }
+    if (nombre.length < 2 || nombre.length > 20) {
+      return responderRegistro({
+        ok: false,
+        error: 'El nom ha de tenir entre 2 i 20 caràcters.'
+      });
+    }
 
-        // Validamos el nombre.
-        if (typeof datos.nombre !== 'string') {
-            return responderRegistro({
-                ok: false,
-                error: 'Dades de registre no vàlides.'
-            });
-        }
+    const nombreOcupado = Array.from(jugadores.values()).some(
+      jugador => jugador.nombre.toLowerCase() === nombre.toLowerCase()
+    );
 
-        const nombre = datos.nombre.trim();
+    if (nombreOcupado) {
+      return responderRegistro({
+        ok: false,
+        error: 'Aquest nom ja està en ús. Tria un altre.'
+      });
+    }
 
-        if (nombre.length < 2 || nombre.length > 20) {
-            return responderRegistro({
-                ok: false,
-                error: 'El nom ha de tenir entre 2 i 20 caràcters.'
-            });
-        }
+    if (typeof datos.avatar !== 'string' ||
+        !/^[a-z0-9-]{1,30}$/.test(datos.avatar)) {
+      return responderRegistro({ ok: false, error: 'Tria un avatar.' });
+    }
 
-        // Comprobamos que el nombre no esté ocupado.
-        const nombreOcupado = Array.from(jugadores.values()).some(
-            jugador => jugador.nombre.toLowerCase() === nombre.toLowerCase()
-        );
+    if (typeof datos.color !== 'string' ||
+        !/^#[0-9a-fA-F]{6}$/.test(datos.color)) {
+      return responderRegistro({ ok: false, error: 'Tria un color.' });
+    }
 
-        if (nombreOcupado) {
-            return responderRegistro({
-                ok: false,
-                error: 'Aquest nom ja està en ús. Tria un altre.'
-            });
-        }
+    const jugador = {
+      id: socket.id,
+      nombre,
+      avatar: datos.avatar,
+      color: datos.color,
+      estado: 'lobby',
+      x: null,
+      y: null,
+      zona: null
+    };
 
-        // Validamos el avatar.
-        if (
-            typeof datos.avatar !== 'string' ||
-            !/^[a-z0-9-]{1,30}$/.test(datos.avatar)
-        ) {
-            return responderRegistro({
-                ok: false,
-                error: 'Tria un avatar.'
-            });
-        }
+    jugadores.set(socket.id, jugador);
 
-        // Validamos el color hexadecimal.
-        if (
-            typeof datos.color !== 'string' ||
-            !/^#[0-9a-fA-F]{6}$/.test(datos.color)
-        ) {
-            return responderRegistro({
-                ok: false,
-                error: 'Tria un color.'
-            });
-        }
+    socket.emit(
+      EVENTOS.LISTA_JUGADORES,
+      Array.from(jugadores.values())
+    );
 
-        // Creamos el jugador con todos sus datos.
-        const jugador = {
-            id: socket.id,
-            nombre: nombre,
-            avatar: datos.avatar,
-            color: datos.color
-        };
+    for (const [id] of jugadores) {
+      if (id !== socket.id) {
+        io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
+      }
+    }
 
-        // Guardamos el jugador en el Map.
-        jugadores.set(socket.id, jugador);
+    console.log('Jugador registrado:', jugador);
+    responderRegistro({ ok: true });
+  });
 
-        // Enviamos la lista completa al jugador que acaba de entrar.
-        socket.emit(EVENTOS.LISTA_JUGADORES, Array.from(jugadores.values()));
+  // Cambia al jugador entre el lobby y el casino.
+  socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos, responder) => {
+    const responderEstado =
+      typeof responder === 'function' ? responder : () => {};
 
-        // Avisamos al resto de jugadores.
-        for (const [id] of jugadores) {
-            if (id !== socket.id) {
-                io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
-            }
-        }
+    const jugador = jugadores.get(socket.id);
 
-        console.log('Jugador registrado:', jugador);
+    if (!jugador) {
+      return responderEstado({
+        ok: false,
+        error: 'El jugador no está registrado.'
+      });
+    }
 
-        // Confirmamos al cliente que el registro ha sido correcto.
-        responderRegistro({ ok: true });
-    });
+    if (!datos || !['lobby', 'casino'].includes(datos.estado)) {
+      return responderEstado({
+        ok: false,
+        error: 'Estado no vàlid.'
+      });
+    }
 
-    // Detectamos cuándo un jugador pierde la conexión.
-    socket.on('disconnect', () => {
+    if (datos.estado === 'casino') {
+      const zonaSpawn = obtenerZona(SPAWN.x, SPAWN.y);
 
-        // Comprobamos si el jugador estaba registrado.
-        const jugador = jugadores.get(socket.id);
+      const jugadoresEnZona = Array.from(jugadores.values()).filter(
+        otro => otro.id !== socket.id && otro.zona === zonaSpawn.nombre
+      ).length;
 
-        if (!jugador) {
-            return;
-        }
+      if (jugadoresEnZona >= zonaSpawn.capacidad) {
+        return responderEstado({
+          ok: false,
+          error: 'La recepció està plena.'
+        });
+      }
 
-        // Eliminamos al jugador del Map.
-        jugadores.delete(socket.id);
+      jugador.estado = 'casino';
+      jugador.x = SPAWN.x;
+      jugador.y = SPAWN.y;
+      jugador.zona = zonaSpawn.nombre;
+    } else {
+      jugador.estado = 'lobby';
+      jugador.x = null;
+      jugador.y = null;
+      jugador.zona = null;
+    }
 
-        console.log('Jugador desconectado:', jugador);
+    io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
 
-        // Avisamos a los demás jugadores de que ha salido.
-        for (const [id] of jugadores) {
-            io.to(id).emit(EVENTOS.JUGADOR_DESCONECTADO, socket.id);
-        }
-    });
+    console.log('Estado actualizado:', jugador);
+    responderEstado({ ok: true, jugador });
+  });
+
+  socket.on('disconnect', () => {
+    const jugador = jugadores.get(socket.id);
+
+    if (!jugador) return;
+
+    jugadores.delete(socket.id);
+    console.log('Jugador desconectado:', jugador);
+
+    for (const [id] of jugadores) {
+      io.to(id).emit(EVENTOS.JUGADOR_DESCONECTADO, socket.id);
+    }
+  });
 }
 
-// Exportamos la función y el Map para que otros módulos puedan utilizarlos.
-module.exports = {
-    configurarJugadores,
-    jugadores
-};
+module.exports = { configurarJugadores, jugadores };
