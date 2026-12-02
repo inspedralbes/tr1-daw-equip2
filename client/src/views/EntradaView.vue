@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import AvatarSelector from '@/components/entrada/AvatarSelector.vue'
 import ColorSelector from '@/components/entrada/ColorSelector.vue'
+import PrevisualizacionCamara from '@/components/entrada/PrevisualizacionCamara.vue'
 import { COLORES } from '@/data/avatares'
 
 const router = useRouter()
@@ -81,6 +82,12 @@ async function entrar() {
           <span class="camp__etiqueta">Color</span>
           <ColorSelector v-model="color" />
           <p v-if="intentado && errores.color" class="error">{{ errores.color }}</p>
+        </div>
+
+        <!-- JAN-05: opcional, no bloquea la entrada -->
+        <div class="camp">
+          <span class="camp__etiqueta">Càmera i micròfon</span>
+          <PrevisualizacionCamara :nombre="nombre.trim()" />
         </div>
 
         <!-- Error que viene del servidor (nombre repetido, sin conexión...) -->
