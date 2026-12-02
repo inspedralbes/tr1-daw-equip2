@@ -18,6 +18,8 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 |---|---|---|
 | `preparat` | Phaser → Vue | Cap |
 | `perfil:local` | Vue → Phaser | `nom` i `color` |
+| `xarxa:jugadors` | Vue → Phaser | Diccionari de jugadors remots amb id, nombre, color, x, y, direccio i movent |
+| `jugador-mogut-local` | Phaser → Vue | x, y, direccio i movent |
 
 ## Aplicació al casino
 
