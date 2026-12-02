@@ -25,6 +25,10 @@ function registrarEscuchas() {
   socket.on(EVENTOS.LISTA_JUGADORES, (lista) => jugadores.establecerLista(lista))
   socket.on(EVENTOS.JUGADOR_CONECTADO, (jugador) => jugadores.agregar(jugador))
   socket.on(EVENTOS.JUGADOR_DESCONECTADO, (id) => jugadores.eliminar(id))
+  
+  socket.on(EVENTOS.JUGADOR_ACTUALIZADO, (jugador) => {
+  jugadores.actualizar(jugador.id, jugador)
+  })
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -76,4 +80,9 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
       else resolve(respuesta)
     })
   })
+}
+
+// Solicita al servidor cambiar el estado del jugador y espera su confirmación.
+export function actualizarEstado(estado) {
+  return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
 }
