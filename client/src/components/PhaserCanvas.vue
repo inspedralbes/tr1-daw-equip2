@@ -42,7 +42,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  
+
   // Deixem d'escoltar l'esdeveniment preparat
   eventBus.off('preparat', actualitzarPerfil);
   if (game) {
