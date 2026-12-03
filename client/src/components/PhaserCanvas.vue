@@ -16,6 +16,15 @@ let game = null
 
 const maquinaActiva = ref(null);
 
+// Guardem els símbols dels tres rodets
+const rodets = ref(['🍒', '🍋', '🔔']);
+
+// Controlem si la màquina està girant
+const girant = ref(false);
+
+// Símbols disponibles de la màquina
+const simbols = ['🍒', '🍋', '🔔', '⭐', '🍇', '7️⃣'];
+
 
 // Enviem el perfil de jugador a Phaser
 function actualitzarPerfil() {
@@ -51,6 +60,24 @@ function obrirMaquina(nom) {
 function tancarMaquina() {
     maquinaActiva.value = null;
     eventBus.emit('controls:bloquejar', false);
+}
+
+// Iniciem la tirada de la màquina
+function tirar() {
+    if (girant.value) return;
+
+    girant.value = true;
+
+    const interval = setInterval(() => {
+        for (let i = 0; i < rodets.value.length; i++) {
+            rodets.value[i] = simbols[Math.floor(Math.random() * simbols.length)];
+        }
+    }, 100);
+
+    setTimeout(() => {
+        clearInterval(interval);
+        girant.value = false;
+    }, 2000);
 }
 
 watch(() => jugadores.enCasino, () => {
@@ -101,8 +128,15 @@ onUnmounted(() => {
   <div v-if="maquinaActiva" class="modal-overlay">
     <div class="modal-contingut">
       <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
-      <button @click="tancarMaquina">Tancar [X]</button>
-    </div>
+        
+      <div class="rodets">
+        <div v-for="(simbol, index) in rodets" :key="index" class="rodet">
+            {{ simbol }}
+        </div>
+    </div> 
+     
+    
+      <button @click="tirar" :disabled="girant">Tirar</button>    </div>
   </div>
 </template>
 <style scoped>
@@ -122,4 +156,23 @@ onUnmounted(() => {
     padding: 24px;
     border-radius: 12px;
 }
+
+.rodets {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin: 20px 0;
+}
+
+.rodet {
+    width: 80px;
+    height: 80px;
+    background: white;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+}
+
 </style>
