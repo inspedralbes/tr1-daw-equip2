@@ -1,11 +1,10 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
 import PanelPresencia from '@/components/casino/PanelPresencia.vue'
 import ContadorFichas from '@/components/casino/ContadorFichas.vue'
-import { iniciarSimulacion } from '@/services/simulacionZonas' // ⚠️ PROVISIONAL hasta MIG-05
 import { actualizarEstado } from '@/services/socket'
 
 const router = useRouter()
@@ -25,20 +24,10 @@ async function sortirCasino() {
 
     router.push({ name: 'resum' })
   } catch (error) {
-    errorSalida.value = 'No s\'ha pogut contactar amb el servidor.'
+    errorSalida.value = "No s'ha pogut contactar amb el servidor."
     console.error('Error al sortir del casino:', error)
   }
 }
-
-// ⚠️ PROVISIONAL: datos simulados de zonas y fichas, solo en desarrollo (npm run dev).
-// import.meta.env.DEV es false en el build de producción, así que allí no se ejecuta nunca.
-let pararSimulacion = null
-onMounted(() => {
-  if (import.meta.env.DEV) pararSimulacion = iniciarSimulacion()
-})
-onUnmounted(() => {
-  pararSimulacion?.()
-})
 </script>
 
 <template>
