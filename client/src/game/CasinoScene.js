@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { eventBus } from '../services/eventBus.js';
-import { enviarPosicion } from '../services/socket.js';
+import { Multiplayer } from './Multiplayer.js';
 
 export class CasinoScene extends Phaser.Scene {
 
@@ -32,9 +32,6 @@ export class CasinoScene extends Phaser.Scene {
 
         // Creem el jugador al punt d'aparició
         this.jugador = this.physics.add.sprite(spawn.x, spawn.y, 'jugador', 16);
-
-        this.jugadorsRemots = new Map();
-        this.tiempoEnvioMovimiento = 0;
 
         // Ajustem la mida del jugador al mapa
         this.jugador.setScale(1);
@@ -95,26 +92,26 @@ export class CasinoScene extends Phaser.Scene {
 
 eventBus.on('perfil:local', this.rebrePerfil);
 
-// Escoltem les actualitzacions dels altres jugadors.
-this.rebreJugadors = (jugadors) => {
-    this.actualitzarJugadorsRemots(jugadors);
-};
+// Inicialitzem el multijugador
+this.multijugador = new Multiplayer(this);
 
-eventBus.on('jugadores:actualizados', this.rebreJugadors);
+this.events.once('shutdown', () => {
+    this.multijugador.destroy();
+});
+
+this.events.once('destroy', () => {
+    this.multijugador.destroy();
+});
 
 eventBus.emit('preparat');
 
 // Eliminem el listener quan es destrueix l'escena
 this.events.once('shutdown', () => {
     eventBus.off('perfil:local', this.rebrePerfil);
-    eventBus.off('jugadores:actualizados', this.rebreJugadors);
 });
 this.events.once('destroy', () => {
     eventBus.off('perfil:local', this.rebrePerfil);
-    eventBus.off('jugadores:actualizados', this.rebreJugadors);
 });
-
-
 
     }
     // Creem les animacions en les quatre direccions
@@ -135,64 +132,7 @@ this.events.once('destroy', () => {
             });
         });
     }
-    // Actualitzem els sprites dels altres jugadors.
-actualitzarJugadorsRemots(jugadors) {
-
-    const idsActuals = [];
-
-    jugadors.forEach((jugador) => {
-
-        idsActuals.push(jugador.id);
-
-        let jugadorRemot = this.jugadorsRemots.get(jugador.id);
-
-        // Si encara no existeix, creem el seu sprite i etiqueta.
-        if (!jugadorRemot) {
-
-            const sprite = this.add.sprite(
-                jugador.x,
-                jugador.y,
-                'jugador',
-                16
-            );
-
-            sprite.setScale(1);
-
-            const etiqueta = this.add.text(
-                jugador.x,
-                jugador.y - 30,
-                jugador.nombre,
-                {
-                    fontSize: '13px',
-                    fontFamily: 'sans-serif',
-                    color: '#ffffff',
-                    backgroundColor: '#0f172a88'
-                }
-            ).setOrigin(0.5);
-
-            jugadorRemot = { sprite, etiqueta };
-
-            this.jugadorsRemots.set(jugador.id, jugadorRemot);
-        }
-
-        // Actualitzem la seva posició.
-        jugadorRemot.sprite.setPosition(jugador.x, jugador.y);
-        jugadorRemot.etiqueta.setPosition(jugador.x, jugador.y - 30);
-    });
-
-    // Eliminem els jugadors que ja no estan al casino.
-    this.jugadorsRemots.forEach((jugador, id) => {
-
-        if (!idsActuals.includes(id)) {
-            jugador.sprite.destroy();
-            jugador.etiqueta.destroy();
-
-            this.jugadorsRemots.delete(id);
-        }
-    });
-}
-
-    update(time, delta) {
+    update() {
         // Comprovem que el jugador existeix
         if (!this.jugador) return;
 
@@ -213,20 +153,6 @@ actualitzarJugadorsRemots(jugadors) {
         // Apliquem la velocitat al jugador
         this.jugador.setVelocity(vel.x, vel.y);
 
-        // Enviem la posició al servidor cada 100 ms mentre ens movem.
-        if (vx !== 0 || vy !== 0) {
-
-            this.tiempoEnvioMovimiento += delta;
-
-            if (this.tiempoEnvioMovimiento >= 100) {
-                enviarPosicion(this.jugador.x, this.jugador.y);
-                this.tiempoEnvioMovimiento = 0;
-            }
-
-        } else {
-            this.tiempoEnvioMovimiento = 0;
-        }
-
         // Comprovem si el jugador està en moviment
         if (vx !== 0 || vy !== 0) {
             // Determinem la direcció del jugador
@@ -244,5 +170,8 @@ actualitzarJugadorsRemots(jugadors) {
         }
         // Actualitzem la posició de l'etiqueta del jugador
         this.etiqueta.setPosition(this.jugador.x, this.jugador.y - 30);
+
+        this.multijugador.actualitzar();
+        
     }
 }

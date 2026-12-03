@@ -54,6 +54,8 @@ export const useJugadoresStore = defineStore('jugadores', () => {
         x: posicion.x,
         y: posicion.y,
         zona: posicion.zona,
+        direccio: posicion.direccio,
+        movent: posicion.movent,
       })
     })
   }

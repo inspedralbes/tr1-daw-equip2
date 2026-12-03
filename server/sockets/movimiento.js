@@ -63,9 +63,12 @@ function validarMovimiento(jugador, datos, ahora) {
 
 function actualizarPosicion(jugador, datos, ahora) {
 
-  // Actualizamos las coordenadas del jugador.
+  // Actualizamos las coordenadas del jugador y el movimiento del jugador.
   jugador.x = datos.x;
   jugador.y = datos.y;
+
+  jugador.direccio = datos.direccio;
+  jugador.movent = datos.movent;
 
   // Averiguamos en qué zona del casino se encuentra.
   const zona = obtenerZona(jugador.x, jugador.y);
@@ -81,6 +84,16 @@ function actualizarPosicion(jugador, datos, ahora) {
 
   // Registramos el momento de esta actualización.
   ultimasActualizaciones.set(jugador.id, ahora);
+
+  // Guardamos la última posición para la siguiente difusión.
+  posicionesPendientes.set(jugador.id, {
+      id: jugador.id,
+      x: jugador.x,
+      y: jugador.y,
+      zona: jugador.zona,
+      direccio: jugador.direccio,
+      movent: jugador.movent
+  });
 } 
 
 function configurarMovimiento(io) {
@@ -90,10 +103,10 @@ function configurarMovimiento(io) {
 
     // Netegem les dades de moviment quan el jugador surt del casino.
     socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos) => {
-      if (datos && datos.estado === 'lobby') {
-        posicionesPendientes.delete(socket.id);
-        ultimasActualizaciones.delete(socket.id);
-      }
+        if (datos && datos.estado === 'lobby') {
+            posicionesPendientes.delete(socket.id);
+            ultimasActualizaciones.delete(socket.id);
+        }
     });
 
     // Recibimos las coordenadas enviadas por el jugador.
@@ -110,7 +123,6 @@ function configurarMovimiento(io) {
 
       // Comprobamos si el movimiento es válido.
       const error = validarMovimiento(jugador, datos, ahora);
-
       if (error) {
         return responder({
           ok: false,
@@ -118,7 +130,7 @@ function configurarMovimiento(io) {
         });
       }
 
-      // Si no hay errores, actualizamos la posición.
+      // Actualizamos la posición del jugador.
       actualizarPosicion(jugador, datos, ahora);
 
       responder({ ok: true });
