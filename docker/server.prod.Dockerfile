@@ -18,4 +18,5 @@ RUN mkdir -p uploads && chown node:node uploads
 USER node
 
 EXPOSE 3000
-CMD ["node", "server.js"]
+# si el fitxer d'entrada del servidor canvia de lloc, s'ha de canviar aqui i a server.dev.Dockerfile
+CMD ["node", "server/server.js"]

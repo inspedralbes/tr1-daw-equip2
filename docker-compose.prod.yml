@@ -24,14 +24,17 @@ services:
       DB_NAME: ${MYSQL_DATABASE:?Falta MYSQL_DATABASE al .env}
       DB_USER: ${MYSQL_USER:?Falta MYSQL_USER al .env}
       DB_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD al .env}
+      # per a les credencials temporals del turn (RIC-13). el secret no s'envia mai al client
+      TURN_SECRET: ${TURN_SECRET:?Falta TURN_SECRET al .env}
+      TURN_HOST: ${TURN_HOST:-g2.daw.inspedralbes.cat}
     volumes:
       - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      # encara no hi ha /api/health (MIG-01): de moment es mira que socket.io contesti
-      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:3000/socket.io/?EIO=4&transport=polling' || exit 1"]
+      # la ruta de salut del servidor (MIG-01)
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -72,6 +75,22 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # servidor turn per a la videotrucada (HUG-07). configuracio a deploy/coturn/turnserver.conf
+  coturn:
+    image: coturn/coturn:4.19.2-alpine
+    restart: unless-stopped
+    # xarxa del host: el turn fa servir un rang de ports udp i ha de veure la ip publica del servidor.
+    # aixi no cal mapar cada port, i el tallafocs del servidor (ufw) s'hi aplica tal qual
+    network_mode: host
+    command:
+      - -c
+      - /etc/coturn/turnserver.conf
+      - --static-auth-secret=${TURN_SECRET:?Falta TURN_SECRET al .env}
+    volumes:
+      - ./deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+      # el certificat de let's encrypt, copiat per deploy/coturn/certificat.sh
+      - /etc/casinoplaza/coturn:/etc/coturn/certs:ro
 
 volumes:
   db_data:

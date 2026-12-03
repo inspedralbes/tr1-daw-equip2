@@ -72,3 +72,15 @@ jobs:
       # si una imatge de produccio no compila, millor saber-ho aqui que al servidor
       - name: Compilar les imatges de produccio
         run: docker compose -f docker-compose.prod.yml --env-file .env.prod.example build
+      # compilar no vol dir arrencar: aqui s'aixequen de veritat i s'espera que tots surtin healthy.
+      # p. ex. un CMD que apunta a un fitxer que ja no existeix falla aqui i no al servidor
+      - name: Arrencar la produccio i provar-la
+        run: |
+          docker compose -f docker-compose.prod.yml --env-file .env.prod.example up -d --wait --wait-timeout 180
+          curl -fsS http://127.0.0.1:3000/api/health
+          curl -fsS -o /dev/null http://127.0.0.1:8080/
+      - name: Logs dels contenidors (si ha fallat)
+        if: failure()
+        run: |
+          docker compose -f docker-compose.prod.yml --env-file .env.prod.example ps -a
+          docker compose -f docker-compose.prod.yml --env-file .env.prod.example logs --tail 50
