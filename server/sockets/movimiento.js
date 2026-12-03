@@ -88,6 +88,14 @@ function configurarMovimiento(io) {
   // Escuchamos las nuevas conexiones.
   io.on('connection', (socket) => {
 
+    // Netegem les dades de moviment quan el jugador surt del casino.
+    socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos) => {
+      if (datos && datos.estado === 'lobby') {
+        posicionesPendientes.delete(socket.id);
+        ultimasActualizaciones.delete(socket.id);
+      }
+    });
+
     // Recibimos las coordenadas enviadas por el jugador.
     socket.on(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, (datos, responder) => {
 
@@ -103,12 +111,14 @@ function configurarMovimiento(io) {
       // Comprobamos si el movimiento es válido.
       const error = validarMovimiento(jugador, datos, ahora);
 
-      return responder({
-        ok: false,
-        error
-      });
+      if (error) {
+        return responder({
+          ok: false,
+          error
+        });
+      }
 
-      // Actualizamos la posición del jugador.
+      // Si no hay errores, actualizamos la posición.
       actualizarPosicion(jugador, datos, ahora);
 
       responder({ ok: true });
