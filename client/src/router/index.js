@@ -45,8 +45,10 @@ const router = createRouter({
 
 // Protección de rutas (JAN-02): sin haber entrado no se puede ir al lobby ni al casino,
 // y si ya has entrado, la Entrada te lleva al lobby.
-router.beforeEach((to) => {
+// Es async (JAN-08): la primera vez espera a comprobar si había una sesión guardada.
+router.beforeEach(async (to) => {
   const sesion = useSesionStore()
+  await sesion.restaurarSesion()
   if (to.meta.requiereSesion && !sesion.haEntrado) return { name: 'entrada' }
   if (to.name === 'entrada' && sesion.haEntrado) return { name: 'lobby' }
 })
