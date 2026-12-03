@@ -2,8 +2,14 @@
 const { configurarJugadores } = require('./jugadores');
 const registrarSenyalitzacio = require('../../senyalitzacio-webrtc');
 
+// Importamos la configuración del movimiento de jugadores.
+const { configurarMovimiento } = require('./movimiento');
+
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
+
+    // Configuramos los eventos relacionados con el movimiento.
+    configurarMovimiento(io);
 
     // Detectamos cuándo un cliente se conecta al servidor.
     io.on('connection', (socket) => {
