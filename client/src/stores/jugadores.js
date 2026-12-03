@@ -47,6 +47,18 @@ export const useJugadoresStore = defineStore('jugadores', () => {
     if (porId.value[id]) Object.assign(porId.value[id], cambios)
   }
 
+  // Actualiza las posiciones de varios jugadores recibidas del servidor.
+  function actualizarPosiciones(posiciones) {
+    posiciones.forEach((posicion) => {
+      actualizar(posicion.id, {
+        x: posicion.x,
+        y: posicion.y,
+        zona: posicion.zona,
+      })
+    })
+  }
+
+
   // Quita a un jugador que se ha ido (evento jugadorDesconectado).
   function eliminar(id) {
     delete porId.value[id]
@@ -66,6 +78,7 @@ export const useJugadoresStore = defineStore('jugadores', () => {
     establecerLista,
     agregar,
     actualizar,
+    actualizarPosiciones,
     eliminar,
     vaciar,
   }

@@ -25,7 +25,12 @@ function registrarEscuchas() {
   socket.on(EVENTOS.JUGADOR_DESCONECTADO, (id) => jugadores.eliminar(id))
   
   socket.on(EVENTOS.JUGADOR_ACTUALIZADO, (jugador) => {
-  jugadores.actualizar(jugador.id, jugador)
+    jugadores.actualizar(jugador.id, jugador)
+  })
+
+  // Recibimos las posiciones agrupadas de los jugadores.
+  socket.on(EVENTOS.POSICIONES_JUGADORES, (posiciones) => {
+    jugadores.actualizarPosiciones(posiciones)
   })
 }
 
@@ -85,4 +90,9 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
 // Solicita al servidor cambiar el estado del jugador y espera su confirmación.
 export function actualizarEstado(estado) {
   return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
+}
+
+// Envía la posición actual del jugador al servidor.
+export function enviarPosicion(x, y) {
+  emitir(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, { x, y })
 }

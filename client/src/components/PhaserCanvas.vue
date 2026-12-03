@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { useJugadoresStore } from '@/stores/jugadores'
 import Phaser from 'phaser'
 import { CasinoScene } from '../game/CasinoScene'
 import { useSesionStore } from '@/stores/sesion';
@@ -7,18 +8,39 @@ import { eventBus } from '../services/eventBus.js';
 
 // Obtenim les dades de la sessió del jugador
 const sesion = useSesionStore();
+const jugadores = useJugadoresStore()
 
 const gameContainer = ref(null)
 let game = null
 
 
-// Enviem el perfil de jugador a Phaser
+// Enviem els jugadors del casino a Phaser.
+function enviarJugadoresAPhaser() {
+    const otrosJugadores = jugadores.enCasino.filter((jugador) => {
+        return jugador.id !== sesion.id
+            && Number.isFinite(jugador.x)
+            && Number.isFinite(jugador.y);
+    });
+
+    eventBus.emit('jugadores:actualizados', otrosJugadores);
+}
+
+// Enviem el perfil local i els altres jugadors a Phaser.
 function actualitzarPerfil() {
     eventBus.emit('perfil:local', {
         nom: sesion.nombre,
         color: sesion.color
     });
+
+    enviarJugadoresAPhaser();
 }
+
+// Avisem Phaser quan canvia la informació dels jugadors.
+watch(
+    () => jugadores.lista,
+    () => enviarJugadoresAPhaser(),
+    { deep: true }
+);
 
 onMounted(() => {
 
