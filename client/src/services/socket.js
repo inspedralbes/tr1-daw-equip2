@@ -4,10 +4,8 @@
 // llaman a las acciones de los stores, y este servicio pasa a los stores lo que llega del servidor.
 import { io } from 'socket.io-client'
 import EVENTOS from './eventos'
+import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
-
-// Docker pasa la URL en VITE_SERVER_URL. Fuera de Docker se usa el servidor local.
-const URL_SERVIDOR = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:3000'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
 export const socket = io(URL_SERVIDOR, { autoConnect: false })
@@ -27,21 +25,22 @@ function registrarEscuchas() {
   socket.on(EVENTOS.JUGADOR_DESCONECTADO, (id) => jugadores.eliminar(id))
   
   socket.on(EVENTOS.JUGADOR_ACTUALIZADO, (jugador) => {
-  jugadores.actualizar(jugador.id, jugador)
+    jugadores.actualizar(jugador.id, jugador)
   })
 
-  // actualizamos las posiciones de los jugadores.
+  // Recibimos las posiciones agrupadas de los jugadores.
   socket.on(EVENTOS.POSICIONES_JUGADORES, (posiciones) => {
-      posiciones.forEach((posicion) => {
-          jugadores.actualizar(posicion.id, posicion)
-      })
+    jugadores.actualizarPosiciones(posiciones)
   })
+
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
 // o con un error si el servidor no responde.
-export function conectar() {
+// El token (JAN-08) viaja en el handshake: así el servidor sabe qué cuenta es este socket.
+export function conectar(token = null) {
   registrarEscuchas()
+  socket.auth = token ? { token } : {}
 
   if (socket.connected) return Promise.resolve(socket.id)
 

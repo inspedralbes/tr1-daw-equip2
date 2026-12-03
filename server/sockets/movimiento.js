@@ -101,6 +101,14 @@ function configurarMovimiento(io) {
   // Escuchamos las nuevas conexiones.
   io.on('connection', (socket) => {
 
+    // Netegem les dades de moviment quan el jugador surt del casino.
+    socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos) => {
+        if (datos && datos.estado === 'lobby') {
+            posicionesPendientes.delete(socket.id);
+            ultimasActualizaciones.delete(socket.id);
+        }
+    });
+
     // Recibimos las coordenadas enviadas por el jugador.
     socket.on(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, (datos, responder) => {
 

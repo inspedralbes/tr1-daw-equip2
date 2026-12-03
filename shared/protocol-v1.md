@@ -6,10 +6,12 @@ Aquest document defineix el protocol de comunicació entre el client i el servid
 
 La versió 1 del protocol gestiona:
 
-- El registre dels jugadors.
-- La validació de les dades dels jugadors.
+- El registre i la validació dels jugadors.
 - La llista de jugadors connectats.
 - Les notificacions de connexió i desconnexió.
+- La gestió de l'estat dels jugadors (lobby i casino).
+- La validació i sincronització dels moviments.
+- La difusió periòdica de les posicions dels jugadors.
 - Les respostes de confirmació del servidor (*acknowledgements*).
 
 ## 2. Identificació i dades dels jugadors
@@ -18,8 +20,11 @@ Cada jugador registrat tindrà les dades següents:
 
 - `id`: identificador únic generat pel servidor mitjançant `socket.id`.
 - `nombre`: nom del jugador proporcionat pel client.
-- `avatar`: identificador de l'avatar seleccionat. La llista d'avatars disponibles s'ha d'acordar amb la implementació de Phaser.
+- `avatar`: identificador de l'avatar seleccionat.
 - `color`: color del jugador en format hexadecimal.
+- `estado`: estat actual del jugador (`lobby` o `casino`).
+- `x` i `y`: coordenades actuals del jugador dins del casino.
+- `zona`: zona del casino on es troba el jugador.
 
 Exemple:
 
@@ -28,7 +33,11 @@ Exemple:
   "id": "socket123",
   "nombre": "Miguel",
   "avatar": "avatar-1",
-  "color": "#d4a017"
+  "color": "#d4a017",
+  "estado": "casino",
+  "x": 400,
+  "y": 250,
+  "zona": "recepcio"
 }
 ```
 
@@ -52,7 +61,7 @@ Payload:
 }
 ```
 
-El servidor valida les dades abans de registrar el jugador:
+El servidor valida les dades rebudes:
 
 - El nom ha de ser una cadena de text d'entre 2 i 20 caràcters, després d'eliminar els espais inicials i finals.
 - No es permeten noms duplicats, sense distingir entre majúscules i minúscules.
@@ -79,14 +88,12 @@ Registre rebutjat:
 }
 ```
 
-El servidor utilitza aquesta resposta per comunicar al client si el registre s'ha completat correctament.
-
-Errors possibles que pot retornar el servidor:
+Errors possibles:
 
 - `Ja estàs registrat.`
 - `Dades de registre no vàlides.`
 - `El nom ha de tenir entre 2 i 20 caràcters.`
-- `Aquest nom ja està en ús. Tria'n un altre.`
+- `Aquest nom ja està en ús. Tria un altre.`
 - `Tria un avatar.`
 - `Tria un color.`
 
@@ -145,19 +152,75 @@ Payload:
 ```
 
 El servidor només envia aquesta notificació si el jugador havia completat el registre.
-### 3.5. actualizarPosicionJugador
+
+### 3.5. actualizarEstadoJugador
 
 **Direcció:** Client → Servidor
 
-Envia la posició, la direcció i l'estat de moviment
-del jugador local al servidor.
+Permet canviar l'estat del jugador entre el lobby i el casino.
 
 Payload:
 
 ```json
 {
-  "x": 350,
-  "y": 400,
+  "estado": "casino"
+}
+```
+
+Els estats disponibles són:
+
+- `lobby`: el jugador es troba al vestíbul.
+- `casino`: el jugador es troba dins del casino.
+
+Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`) i la zona corresponent.
+
+El servidor també comprova que la zona de recepció no hagi arribat a la seva capacitat màxima.
+
+**Resposta del servidor (ACK):**
+
+```json
+{
+  "ok": true,
+  "jugador": {
+    "id": "socket123",
+    "nombre": "Miguel",
+    "avatar": "avatar-1",
+    "color": "#d4a017",
+    "estado": "casino",
+    "x": 640,
+    "y": 864,
+    "zona": "reception",
+    "direccio": "avall",
+    "movent": false
+  }
+}
+```
+
+Si l'operació és rebutjada:
+
+```json
+{
+  "ok": false,
+  "error": "Motiu del rebuig"
+}
+```
+
+Quan el jugador torna al lobby, el servidor elimina les seves coordenades i la seva zona.
+
+El servidor emet `jugadorActualizado` per notificar el canvi a tots els clients.
+
+### 3.6. actualizarPosicionJugador
+
+**Direcció:** Client → Servidor
+
+Permet enviar al servidor la posició actual del jugador mentre es mou pel casino.
+
+Payload:
+
+```json
+{
+  "x": 400,
+  "y": 250,
   "direccio": "dreta",
   "movent": true
 }
@@ -170,12 +233,38 @@ Payload:
 El client envia l'última posició com a màxim cada 100 ms.
 Quan el jugador s'atura, també envia `movent: false`.
 
-### 3.6. posicionesJugadores
+El servidor valida el moviment abans d'actualitzar la posició:
+
+- El jugador ha d'estar dins del casino.
+- Les coordenades han de ser vàlides dins del mapa.
+- La velocitat màxima permesa és de 160 píxels per segon, amb un marge addicional de 40 píxels.
+
+**Resposta del servidor (ACK):**
+
+Moviment correcte:
+
+```json
+{
+  "ok": true
+}
+```
+
+Moviment rebutjat:
+
+```json
+{
+  "ok": false,
+  "error": "Motiu del rebuig"
+}
+```
+
+### 3.7. posicionesJugadores
 
 **Direcció:** Servidor → Clients
 
-Envia les posicions actualitzades dels jugadors
-cada 100 ms si hi ha canvis pendents.
+Difon les posicions actualitzades dels jugadors.
+
+El servidor agrupa les posicions pendents i les envia periòdicament cada 100 ms per reduir el nombre de missatges.
 
 Payload:
 
@@ -183,20 +272,30 @@ Payload:
 [
   {
     "id": "socket123",
-    "x": 350,
-    "y": 400,
-    "zona": "recepcio",
+    "x": 400,
+    "y": 250,
+    "zona": "roulette",
     "direccio": "dreta",
     "movent": true
+  },
+  {
+    "id": "socket456",
+    "x": 520,
+    "y": 300,
+    "zona": "roulette",
+    "direccio": "avall",
+    "movent": false
   }
 ]
 ```
 
-El client actualitza les dades dels jugadors a Pinia
-i les envia a Phaser mitjançant el bus d'esdeveniments.
+Cada element conté l'identificador del jugador, les seves coordenades, la zona, la direcció i l'estat de moviment.
 
-Phaser interpola les posicions i reprodueix les
-animacions segons la direcció i l'estat de moviment.
+El client actualitza les dades dels jugadors a Pinia i les envia a Phaser mitjançant el bus d'esdeveniments.
+
+Phaser interpola les posicions i reprodueix les animacions segons la direcció i l'estat de moviment.
+
+
 
 ## 4. Flux de connexió i registre
 
@@ -204,11 +303,11 @@ animacions segons la direcció i l'estat de moviment.
 2. El servidor detecta la connexió mitjançant l'esdeveniment intern `connection`.
 3. El client envia `registrarJugador` amb el nom, l'avatar i el color.
 4. El servidor valida les dades rebudes.
-5. Si les dades són correctes, el servidor crea i emmagatzema el jugador.
+5. Si les dades són correctes, crea i emmagatzema el jugador.
 6. El servidor envia `listaJugadores` al jugador que acaba de registrar-se.
 7. El servidor emet `jugadorConectado` a la resta de jugadors registrats.
 8. El servidor respon al client mitjançant l'ACK amb `{ "ok": true }`.
-9. Si el registre és rebutjat, el servidor respon amb `{ "ok": false, "error": "..." }`.
+9. Si el registre és rebutjat, respon amb `{ "ok": false, "error": "..." }`.
 
 ## 5. Flux de desconnexió
 
@@ -223,15 +322,17 @@ animacions segons la direcció i l'estat de moviment.
 - El servidor és l'autoritat sobre la informació dels jugadors connectats.
 - Els identificadors dels jugadors sempre els genera el servidor.
 - Els clients no poden registrar identificadors propis.
-- Les dades dels jugadors s'han de validar abans del registre.
+- Les dades dels jugadors es validen abans del registre.
 - Els noms dels jugadors no poden estar repetits, independentment de les majúscules i minúscules.
 - Els esdeveniments `connection` i `disconnect` són esdeveniments interns de Socket.IO.
 - Els esdeveniments definits en aquest document són esdeveniments personalitzats de l'aplicació.
-- El registre utilitza el mecanisme ACK de Socket.IO per confirmar el resultat al client.
+- El registre i les operacions que requereixen confirmació utilitzen el mecanisme ACK de Socket.IO.
 - El client espera un màxim de 5 segons la resposta del servidor abans de considerar que la petició ha fallat.
+- Les posicions dels jugadors es difonen en lots cada 100 ms.
+- Només es processen els moviments dels jugadors que es troben dins del casino.
 
 ## 7. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 
-Les futures ampliacions, com la sincronització dels moviments, les posicions dels jugadors, els estats i les interaccions amb elements del casino, s'incorporaran en versions posteriors.
+Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, i la sincronització dels moviments en temps real.

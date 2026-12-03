@@ -5,12 +5,12 @@
 | Punt | On és | Estat |
 |---|---|---|
 | Objectius | [README · Visió](../README.md#visió-proposta-per-al-kick-off) i [pla d'execució · Resum](pla-execucio.md#1-resum) | Fet |
-| Arquitectura bàsica: tecnologies utilitzades | [README](../README.md) (Vue 3 + Pinia, Phaser, Node.js + Socket.IO, WebRTC, MySQL i Docker) | Fet en resum. El detall va a `arquitectura.md` |
-| Arquitectura bàsica: interrelació entre els components | `arquitectura.md` (diagrama de desplegament amb Docker i integració Vue ↔ Phaser) | Pendent: Hugo i Jordi (kick-off, KO-01) |
+| Arquitectura bàsica: tecnologies utilitzades | [arquitectura.md · Peces](arquitectura.md#peces) (Vue 3 + Pinia, Phaser, Node.js + Socket.IO, WebRTC, MySQL, coturn i Docker) | Fet |
+| Arquitectura bàsica: interrelació entre els components | [arquitectura.md](arquitectura.md): diagrames de producció i de l'entorn local amb Docker, com parlen les peces, dins del client (Vue ↔ Phaser) i del servidor, i el camí fins a producció | Fet (KO-01) |
 | Protocol de comunicació (Socket.IO i senyalització WebRTC) | `protocol.md`. En Miguel ha creat `shared/protocol-v1.md`, encara buit | Pendent: Miguel (MIG-02) i Jordi (JOR-01) |
 | Flux d'usuari, esbossos de les pantalles i mapa | `ux.md` | Pendent: Jose Andres i Ricardo (kick-off, KO-01) |
 | Com es crea l'entorn de desenvolupament | [README · Desenvolupament en local](../README.md#desenvolupament-en-local-docker) | Fet |
-| Com es desplega l'aplicació a producció | [desplegament.md](desplegament.md) | En curs: el servidor, l'HTTPS (Nginx + Let's Encrypt), el tallafocs i els fitxers de producció ja estan fets. Falta desplegar l'aplicació (Hugo: HUG-06 a HUG-08) |
+| Com es desplega l'aplicació a producció | [desplegament.md](desplegament.md) | Fet: l'aplicació és a producció amb HTTPS, el TURN i el desplegament automàtic des de `main`. Falta la còpia de seguretat de la BD (HUG-08) i les capçaleres de seguretat (HUG-09) |
 | Forma de treballar: GitFlow, commits, pull requests i revisions | [CONTRIBUTING.md](../CONTRIBUTING.md) | Fet |
 | Endpoints de l'API del backend: rutes, JSON de petició i de resposta, codis d'estat | `api.md` | Pendent: es documenta a mesura que es fan (Miguel i Jordi) |
 | Aplicació Android | — | No n'hi ha |

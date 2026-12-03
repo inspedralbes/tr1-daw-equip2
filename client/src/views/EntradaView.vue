@@ -6,13 +6,20 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import AvatarSelector from '@/components/entrada/AvatarSelector.vue'
 import ColorSelector from '@/components/entrada/ColorSelector.vue'
+import PrevisualizacionCamara from '@/components/entrada/PrevisualizacionCamara.vue'
+import FormularioAcceso from '@/components/entrada/FormularioAcceso.vue'
 import { COLORES } from '@/data/avatares'
 
 const router = useRouter()
 const sesion = useSesionStore()
 
+// Paso 1 (JAN-08): sin cuenta se ve el login. Paso 2 (JAN-02): avatar, color y cámara.
+const titulo = computed(() =>
+  sesion.autenticado ? `Hola, ${sesion.nombre}!` : 'Benvingut a CasinoPlaza',
+)
+
 // ── Datos del formulario ──
-const nombre = ref('')
+// El nombre ya no se escribe aquí: es el de la cuenta (sesion.nombre).
 const avatar = ref(null)
 const color = ref(COLORES[0].valor) // un color ya marcado: un paso menos para el usuario
 
@@ -20,12 +27,9 @@ const color = ref(COLORES[0].valor) // un color ya marcado: un paso menos para e
 const intentado = ref(false) // los errores solo se enseñan después del primer intento
 const enviando = ref(false) // evita doble clic mientras se espera al servidor
 
-// ── Validación (las mismas reglas que el servidor) ──
+// ── Validación ──
 const errores = computed(() => {
   const e = {}
-  const n = nombre.value.trim()
-  if (n.length === 0) e.nombre = 'Escriu el teu nom.'
-  else if (n.length < 2 || n.length > 20) e.nombre = 'El nom ha de tenir entre 2 i 20 caràcters.'
   if (!avatar.value) e.avatar = 'Tria un avatar.'
   if (!color.value) e.color = 'Tria un color.'
   return e
@@ -38,7 +42,7 @@ async function entrar() {
 
   enviando.value = true
   try {
-    await sesion.entrar({ nombre: nombre.value.trim(), avatar: avatar.value, color: color.value })
+    await sesion.entrar({ avatar: avatar.value, color: color.value })
     router.push({ name: 'lobby' })
   } catch {
     // El mensaje ya está en sesion.error y se muestra en el formulario.
@@ -50,26 +54,14 @@ async function entrar() {
 
 <template>
   <div class="view">
-    <BaseCard title="Benvingut a CasinoPlaza">
+    <BaseCard :title="titulo">
+      <!-- Paso 1: iniciar sesión o crear la cuenta (JAN-08) -->
+      <FormularioAcceso v-if="!sesion.autenticado" />
+
+      <!-- Paso 2: cómo te verán en el casino (JAN-02 y JAN-05) -->
       <!-- novalidate: la validación la hacemos nosotros, con nuestros mensajes -->
-      <form id="form-entrada" class="form" novalidate @submit.prevent="entrar">
-        <div class="camp">
-          <label for="nom" class="camp__etiqueta">Nom</label>
-          <input
-            id="nom"
-            v-model="nombre"
-            class="camp__input"
-            type="text"
-            maxlength="20"
-            autocomplete="nickname"
-            placeholder="Com et diuen?"
-            :aria-invalid="intentado && !!errores.nombre"
-            aria-describedby="error-nom"
-          />
-          <p v-if="intentado && errores.nombre" id="error-nom" class="error">
-            {{ errores.nombre }}
-          </p>
-        </div>
+      <form v-else id="form-entrada" class="form" novalidate @submit.prevent="entrar">
+        <p class="saldo">🪙 Tens {{ sesion.saldo.toLocaleString('ca') }} fitxes</p>
 
         <div class="camp">
           <span class="camp__etiqueta">Avatar</span>
@@ -83,11 +75,20 @@ async function entrar() {
           <p v-if="intentado && errores.color" class="error">{{ errores.color }}</p>
         </div>
 
-        <!-- Error que viene del servidor (nombre repetido, sin conexión...) -->
+        <!-- JAN-05: opcional, no bloquea la entrada -->
+        <div class="camp">
+          <span class="camp__etiqueta">Càmera i micròfon</span>
+          <PrevisualizacionCamara :nombre="sesion.nombre" />
+        </div>
+
+        <!-- Error que viene del servidor (sin conexión...) -->
         <p v-if="sesion.error" class="error error--servidor" role="alert">{{ sesion.error }}</p>
       </form>
 
-      <template #footer>
+      <template v-if="sesion.autenticado" #footer>
+        <button type="button" class="tancar" @click="sesion.cerrarSesion()">
+          No ets {{ sesion.nombre }}? Tanca la sessió
+        </button>
         <BaseButton type="submit" form="form-entrada" :disabled="enviando">
           {{ enviando ? 'Entrant…' : 'Entra' }}
         </BaseButton>
@@ -118,23 +119,22 @@ async function entrar() {
   font-weight: 600;
 }
 
-.camp__input {
-  padding: var(--space-3);
-  background: var(--color-bg);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
+.saldo {
+  margin: 0;
+  color: var(--color-gold-light);
+  font-weight: 700;
+}
+
+.tancar {
+  margin-right: auto;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
   font-family: var(--font-body);
-  font-size: var(--font-size-md);
-}
-
-.camp__input:focus {
-  border-color: var(--color-gold);
-  outline: none;
-}
-
-.camp__input[aria-invalid='true'] {
-  border-color: var(--color-red-light);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .error {
