@@ -1,11 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import JugadorItem from '@/components/lobby/JugadorItem.vue'
 import { useSesionStore } from '@/stores/sesion'
 import { useJugadoresStore } from '@/stores/jugadores'
+import { useJugadoresOrdenados } from '@/composables/useJugadoresOrdenados'
 import { actualizarEstado } from '@/services/socket'
 
 const router = useRouter()
@@ -13,15 +14,8 @@ const sesion = useSesionStore()
 const jugadores = useJugadoresStore()
 const errorEntrada = ref('')
 
-// Yo primero y el resto por orden alfabético, para que la lista no «salte» cuando entra alguien.
-// Se ordena una copia ([...]) porque sort() modifica el array y el del store no se toca.
-const listaOrdenada = computed(() =>
-  [...jugadores.lista].sort((a, b) => {
-    if (a.id === sesion.id) return -1
-    if (b.id === sesion.id) return 1
-    return a.nombre.localeCompare(b.nombre, 'ca')
-  }),
-)
+// Yo primero y el resto por orden alfabético (composable compartido con el Casino, JAN-06).
+const listaOrdenada = useJugadoresOrdenados()
 
 // Salir de verdad: desconecta del servidor y vuelve a la Entrada (JAN-02).
 function sortir() {
