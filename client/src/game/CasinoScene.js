@@ -25,6 +25,7 @@ export class CasinoScene extends Phaser.Scene {
         map.createLayer('furniture', tileset, 0, 0);
         map.createLayer('decorations', tileset, 0, 0);
 
+
         // Busquem el punt d'aparició del jugador
         const spawn = map.getObjectLayer('spawn').objects.find(
             (obj) => obj.name === 'playerSpawn'
@@ -62,6 +63,24 @@ export class CasinoScene extends Phaser.Scene {
         // Activem les col·lisions entre el jugador i els obstacles
         this.physics.add.collider(this.jugador, this.obstacles);
 
+        // Llegim les màquines escurabutxaques del mapa
+        this.maquines = [];
+
+        const capaInteractius = map.getObjectLayer('interactives');
+
+        capaInteractius.objects.forEach((obj) => {
+            const props = this.obtenirPropietats(obj);
+
+            if (props.tipus === 'slot') {
+                this.maquines.push({
+                    nom: obj.name,
+                    x: obj.x,
+                    y: obj.y
+                });
+            }
+        });
+        console.log(this.maquines);
+
         // Limitem la camera a les dimensions del mapa
         this.cameras.main.setBounds(
             0, 0, map.widthInPixels, map.heightInPixels
@@ -73,6 +92,9 @@ export class CasinoScene extends Phaser.Scene {
         // Configurem els controls del teclat
         this.cursors = this.input.keyboard.createCursorKeys();
         this.teclesWASD = this.input.keyboard.addKeys('W,A,S,D');
+        // Tecla per jugar Escurabutxaques 
+        this.teclaE = this.input.keyboard.addKey('E');
+
 
         // Creem les animacions del jugador
         
@@ -87,34 +109,57 @@ export class CasinoScene extends Phaser.Scene {
         this.rebrePerfil = ({ nom, color }) => {
             this.etiqueta.setText(nom);
             this.jugador.setTint(Number(color.replace('#', '0x')));
-            
-};
+   
+        };
 
-eventBus.on('perfil:local', this.rebrePerfil);
+        eventBus.on('perfil:local', this.rebrePerfil);
 
-// Inicialitzem el multijugador
-this.multijugador = new Multiplayer(this);
+        // Inicialitzem el multijugador
+        this.multijugador = new Multiplayer(this);
 
-this.events.once('shutdown', () => {
-    this.multijugador.destroy();
-});
+        this.events.once('shutdown', () => {
+            this.multijugador.destroy();
+        });
 
-this.events.once('destroy', () => {
-    this.multijugador.destroy();
-});
+        this.events.once('destroy', () => {
+            this.multijugador.destroy();
+        });
 
-eventBus.emit('preparat');
+        eventBus.emit('preparat');
 
-// Eliminem el listener quan es destrueix l'escena
-this.events.once('shutdown', () => {
-    eventBus.off('perfil:local', this.rebrePerfil);
-});
-this.events.once('destroy', () => {
-    eventBus.off('perfil:local', this.rebrePerfil);
-});
+        // Eliminem el listener quan es destrueix l'escena
+        this.events.once('shutdown', () => {
+            eventBus.off('perfil:local', this.rebrePerfil);
+            eventBus.off('controls:bloquejar', this.rebreControls);
 
+        });
+        this.events.once('destroy', () => {
+            eventBus.off('perfil:local', this.rebrePerfil);
+            eventBus.off('controls:bloquejar', this.rebreControls);
+        });
+
+        // Creem el text d'interacció
+        this.textInteraccio = this.add.text(0, 0, 'Prem E',
+            { fontSize: '13px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' }).setOrigin(0.5);
+
+        this.textInteraccio.setVisible(false);
+
+        // Escoltem els canvis dels controls del jugador
+        this.rebreControls = (estat) => {
+            this.bloquejarControls(estat);
+        };
+
+eventBus.on('controls:bloquejar', this.rebreControls);
     }
-    // Creem les animacions en les quatre direccions
+    //Obtenim les propietats dels objectes de Tiled
+    obtenirPropietats(obj) {
+        const resultat = {};
+        (obj.properties || []).forEach((p) => {resultat[p.name] = p.value;
+        });
+        return resultat;
+    }
+
+    //Creem les animacions en les quatre direccions
     crearAnimacions() {
     const dirs = [
         { clau: 'caminar-avall', start: 16, end: 23 },
@@ -131,6 +176,38 @@ this.events.once('destroy', () => {
                 frameRate: 8, repeat: -1
             });
         });
+    }
+    // Comprovem si el jugador està a prop d'una màquina
+    comprovarProximitat() {
+        this.textInteraccio.setVisible(false);
+
+        for (const maquina of this.maquines) {
+            const distancia = Phaser.Math.Distance.Between(
+                this.jugador.x, this.jugador.y, maquina.x, maquina.y
+            );
+
+            if (distancia <= 48) {
+                this.textInteraccio.setPosition(maquina.x, maquina.y - 30);
+                this.textInteraccio.setVisible(true);
+                
+                if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
+                    eventBus.emit('slot:obrir', maquina.nom);
+                }
+
+                break;
+            }
+        }
+    }
+
+    // Activem o desactivem els controls del jugador
+    bloquejarControls(bloquejat) {
+        this.input.keyboard.enabled = !bloquejat;
+        if (bloquejat && this.jugador) {
+            this.input.keyboard.resetKeys();
+            this.jugador.setVelocity(0, 0);
+            this.jugador.anims.stop();
+            this.jugador.setFrame(this.frameQuiets[this.direccio]);
+        }
     }
     update() {
         // Comprovem que el jugador existeix
@@ -172,6 +249,9 @@ this.events.once('destroy', () => {
         this.etiqueta.setPosition(this.jugador.x, this.jugador.y - 30);
 
         this.multijugador.actualitzar();
+
+        this.comprovarProximitat();
+
         
     }
 }

@@ -14,6 +14,8 @@ const jugadores = useJugadoresStore();
 const gameContainer = ref(null)
 let game = null
 
+const maquinaActiva = ref(null);
+
 
 // Enviem el perfil de jugador a Phaser
 function actualitzarPerfil() {
@@ -33,8 +35,22 @@ function enviarJugadors() {
 
         tots[u.id] = u;
     }
+    
 
     eventBus.emit('xarxa:jugadors', tots);
+}
+
+// Guardem la màquina seleccionada
+function obrirMaquina(nom) {
+    maquinaActiva.value = nom;
+    eventBus.emit('controls:bloquejar', true);
+
+}
+
+// Tanquem la finestra de la màquina
+function tancarMaquina() {
+    maquinaActiva.value = null;
+    eventBus.emit('controls:bloquejar', false);
 }
 
 watch(() => jugadores.enCasino, () => {
@@ -45,8 +61,7 @@ onMounted(() => {
 
   eventBus.on('preparat', actualitzarPerfil);
   eventBus.on('preparat', enviarJugadors);
-
-  
+  eventBus.on('slot:obrir', obrirMaquina);
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -71,6 +86,7 @@ onUnmounted(() => {
   // Deixem d'escoltar l'esdeveniment preparat
   eventBus.off('preparat', actualitzarPerfil);
   eventBus.off('preparat', enviarJugadors);
+  eventBus.off('slot:obrir', obrirMaquina);
 
   if (game) {
     game.destroy(true)
@@ -81,4 +97,29 @@ onUnmounted(() => {
 
 <template>
   <div ref="gameContainer"></div>
+
+  <div v-if="maquinaActiva" class="modal-overlay">
+    <div class="modal-contingut">
+      <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
+      <button @click="tancarMaquina">Tancar [X]</button>
+    </div>
+  </div>
 </template>
+<style scoped>
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-contingut {
+    background: #222222;
+    color: white;
+    padding: 24px;
+    border-radius: 12px;
+}
+</style>
