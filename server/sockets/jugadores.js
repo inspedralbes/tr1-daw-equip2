@@ -117,6 +117,8 @@ function configurarJugadores(io, socket) {
       jugador.x = SPAWN.x;
       jugador.y = SPAWN.y;
       jugador.zona = zonaSpawn.nombre;
+      jugador.direccio = 'avall';
+      jugador.movent = false;
     } else {
       jugador.estado = 'lobby';
       jugador.x = null;

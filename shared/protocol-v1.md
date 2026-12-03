@@ -184,10 +184,14 @@ El servidor també comprova que la zona de recepció no hagi arribat a la seva c
   "jugador": {
     "id": "socket123",
     "nombre": "Miguel",
+    "avatar": "avatar-1",
+    "color": "#d4a017",
     "estado": "casino",
     "x": 640,
     "y": 864,
-    "zona": "reception"
+    "zona": "reception",
+    "direccio": "avall",
+    "movent": false
   }
 }
 ```
@@ -216,9 +220,18 @@ Payload:
 ```json
 {
   "x": 400,
-  "y": 250
+  "y": 250,
+  "direccio": "dreta",
+  "movent": true
 }
 ```
+
+- `x` i `y`: coordenades del jugador.
+- `direccio`: avall, amunt, esquerra o dreta.
+- `movent`: indica si el jugador està caminant.
+
+El client envia l'última posició com a màxim cada 100 ms.
+Quan el jugador s'atura, també envia `movent: false`.
 
 El servidor valida el moviment abans d'actualitzar la posició:
 
@@ -261,18 +274,28 @@ Payload:
     "id": "socket123",
     "x": 400,
     "y": 250,
-    "zona": "recepcio"
+    "zona": "roulette",
+    "direccio": "dreta",
+    "movent": true
   },
   {
     "id": "socket456",
     "x": 520,
     "y": 300,
-    "zona": "recepcio"
+    "zona": "roulette",
+    "direccio": "avall",
+    "movent": false
   }
 ]
 ```
 
-Cada element conté l'identificador del jugador, les seves coordenades i la zona on es troba.
+Cada element conté l'identificador del jugador, les seves coordenades, la zona, la direcció i l'estat de moviment.
+
+El client actualitza les dades dels jugadors a Pinia i les envia a Phaser mitjançant el bus d'esdeveniments.
+
+Phaser interpola les posicions i reprodueix les animacions segons la direcció i l'estat de moviment.
+
+
 
 ## 4. Flux de connexió i registre
 
