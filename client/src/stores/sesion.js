@@ -2,20 +2,47 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { socket, conectar, desconectar, emitirConRespuesta } from '@/services/socket'
 import EVENTOS from '@/services/eventos'
+import * as auth from '@/services/auth'
+
+// Donde se guarda el token para no tener que volver a iniciar sesión al recargar (JAN-08).
+const CLAVE_TOKEN = 'casinoplaza.token'
+
+// localStorage puede fallar (modo privado, almacenamiento bloqueado): nunca debe romper la app.
+function leerToken() {
+  try {
+    return localStorage.getItem(CLAVE_TOKEN)
+  } catch {
+    return null
+  }
+}
+function guardarToken(valor) {
+  try {
+    if (valor) localStorage.setItem(CLAVE_TOKEN, valor)
+    else localStorage.removeItem(CLAVE_TOKEN)
+  } catch {
+    // Sin almacenamiento la sesión funciona igual, solo que no sobrevive a un F5.
+  }
+}
 
 // Store de sesión: quién soy yo.
+// Dos niveles: la CUENTA (token, nombre, saldo: JAN-08) y la PARTIDA (socket, avatar, color: JAN-02).
 export const useSesionStore = defineStore('sesion', () => {
   // ── Estado ──
-  const id = ref(null) // id del socket: el servidor identifica al jugador con él
+  // Cuenta (JAN-08)
+  const token = ref(null)
+  const usuarioId = ref(null) // id de la cuenta en la base de datos
   const nombre = ref('')
+  const saldo = ref(0)
+  const sesionComprobada = ref(false) // ya se ha mirado si había un token guardado
+  // Partida (JAN-02)
+  const id = ref(null) // id del socket: el servidor identifica al jugador con él
   const avatar = ref(null)
   const color = ref(null)
-  const token = ref(null) // sprint 2: login
-  const saldo = ref(0) // sprint 3: fichas (ficticias)
   const conectado = ref(false)
   const error = ref(null)
 
   // ── Getters ──
+  const autenticado = computed(() => token.value !== null)
   const haEntrado = computed(() => conectado.value && nombre.value !== '')
 
   // Si se cae la conexión (servidor reiniciado, wifi...), la sesión lo refleja.
@@ -23,14 +50,62 @@ export const useSesionStore = defineStore('sesion', () => {
     conectado.value = false
   })
 
-  // ── Acciones ──
+  // ── Acciones de la cuenta (JAN-08) ──
 
-  // Conecta con el servidor y registra al jugador (JAN-02).
+  // Guarda lo que devuelve el servidor al registrarse, iniciar sesión o comprobar el token.
+  function establecerCuenta(nuevoToken, usuari) {
+    token.value = nuevoToken
+    usuarioId.value = usuari.id
+    nombre.value = usuari.nom
+    saldo.value = usuari.saldo ?? 0
+    guardarToken(nuevoToken)
+  }
+
+  // Las dos lanzan el error (con el mensaje ya traducido) para que el formulario lo enseñe.
+  async function registrarse(datos) {
+    const { token: nuevo, usuari } = await auth.registrar(datos)
+    establecerCuenta(nuevo, usuari)
+  }
+
+  async function iniciarSesion(datos) {
+    const { token: nuevo, usuari } = await auth.iniciarSesion(datos)
+    establecerCuenta(nuevo, usuari)
+  }
+
+  // Al abrir la app: si hay un token guardado, se pide el perfil al servidor.
+  // Solo se hace una vez; si el token ha caducado o no vale, se borra.
+  async function restaurarSesion() {
+    if (sesionComprobada.value) return
+    sesionComprobada.value = true
+    const guardado = leerToken()
+    if (!guardado) return
+    try {
+      const { usuari } = await auth.obtenerPerfil(guardado)
+      establecerCuenta(guardado, usuari)
+    } catch (e) {
+      // Si el servidor está apagado (estado 0) se conserva el token para la próxima vez.
+      if (e.estado !== 0) guardarToken(null)
+    }
+  }
+
+  // Cierra la sesión de la cuenta: sale de la partida y olvida el token.
+  function cerrarSesion() {
+    salir()
+    token.value = null
+    usuarioId.value = null
+    nombre.value = ''
+    saldo.value = 0
+    guardarToken(null)
+  }
+
+  // ── Acciones de la partida (JAN-02) ──
+
+  // Conecta con el servidor y registra al jugador con el nombre de la cuenta.
   // Si algo falla, deja el mensaje en `error` y lanza el error para que la vista no navegue.
   async function entrar(datos) {
     error.value = null
     try {
-      id.value = await conectar()
+      id.value = await conectar(token.value)
     } catch (e) {
       error.value = "No s'ha pogut connectar amb el servidor."
       throw e
@@ -39,7 +114,7 @@ export const useSesionStore = defineStore('sesion', () => {
     let respuesta
     try {
       respuesta = await emitirConRespuesta(EVENTOS.REGISTRAR_JUGADOR, {
-        nombre: datos.nombre,
+        nombre: nombre.value,
         avatar: datos.avatar,
         color: datos.color,
       })
@@ -49,7 +124,7 @@ export const useSesionStore = defineStore('sesion', () => {
       throw e
     }
 
-    // El servidor ha rechazado el registro (nombre repetido, demasiado corto...).
+    // El servidor ha rechazado el registro (nombre ya conectado en otra pestaña...).
     // Se desconecta para que el siguiente intento empiece de cero.
     if (!respuesta?.ok) {
       desconectar()
@@ -57,23 +132,39 @@ export const useSesionStore = defineStore('sesion', () => {
       throw new Error(error.value)
     }
 
-    nombre.value = datos.nombre.trim()
     avatar.value = datos.avatar
     color.value = datos.color
     conectado.value = true
   }
 
+  // Sale de la partida pero sigue con la sesión de la cuenta abierta.
   function salir() {
     desconectar()
     id.value = null
-    nombre.value = ''
     avatar.value = null
     color.value = null
-    token.value = null
-    saldo.value = 0
     conectado.value = false
     error.value = null
   }
 
-  return { id, nombre, avatar, color, token, saldo, conectado, error, haEntrado, entrar, salir }
+  return {
+    token,
+    usuarioId,
+    nombre,
+    saldo,
+    sesionComprobada,
+    id,
+    avatar,
+    color,
+    conectado,
+    error,
+    autenticado,
+    haEntrado,
+    registrarse,
+    iniciarSesion,
+    restaurarSesion,
+    cerrarSesion,
+    entrar,
+    salir,
+  }
 })
