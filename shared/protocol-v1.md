@@ -313,3 +313,54 @@ Cada element conté l'identificador del jugador, les seves coordenades i la zona
 Aquesta és la versió 1 del protocol de comunicació.
 
 Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, i la sincronització dels moviments en temps real.
+
+## 8. Credencials temporals TURN
+
+### 8.1. GET /api/turn-credentials
+
+Retorna els servidors STUN i TURN amb les credencials
+temporals necessàries per establir les videotrucades.
+
+Només els jugadors amb una sessió vàlida poden
+sol·licitar aquestes credencials.
+
+**Resposta del servidor (200):**
+
+```json
+{
+    "iceServers": [
+        {
+            "urls": "stun:g2.daw.inspedralbes.cat:3478"
+        },
+        {
+            "urls": [
+                "turn:g2.daw.inspedralbes.cat:3478?transport=udp",
+                "turn:g2.daw.inspedralbes.cat:3478?transport=tcp",
+                "turns:g2.daw.inspedralbes.cat:5349?transport=tcp"
+            ],
+            "username": "1796311242:Ricardo",
+            "credential": "contrasenya_generada"
+        }
+    ]
+}
+```
+
+**Codis de resposta:**
+
+- 200: Credencials generades correctament.
+- 401: El jugador no té una sessió vàlida.
+- 500: Error en la generació de les credencials.
+
+**Generació de les credencials:**
+
+- L'usuari té el format `caducitat:nom`.
+- Les credencials caduquen al cap de 3600 segons.
+- La contrasenya es calcula amb HMAC-SHA1 i Base64.
+- El servidor obté TURN_SECRET i TURN_HOST de les
+  variables d'entorn.
+- El secret no s'envia mai al client.
+
+**Pendent:**
+
+- Integrar l'autenticació de MIG-07 i provar l'endpoint.
+- Confirmar la durada de les credencials amb en Hugo.
