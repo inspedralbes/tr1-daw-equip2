@@ -5,6 +5,7 @@ import { CasinoScene } from '../game/CasinoScene'
 import { useSesionStore } from '@/stores/sesion';
 import { useJugadoresStore } from '@/stores/jugadores';
 import { eventBus } from '../services/eventBus.js';
+import { actualizarPosicion } from '../services/socket.js';
 
 // Obtenim les dades de la sessió del jugador
 const sesion = useSesionStore();
@@ -45,6 +46,7 @@ onMounted(() => {
 
   eventBus.on('preparat', actualitzarPerfil);
   eventBus.on('preparat', enviarJugadors);
+  eventBus.on('jugador-mogut-local', actualizarPosicion);
 
   
 
@@ -71,6 +73,7 @@ onUnmounted(() => {
   // Deixem d'escoltar l'esdeveniment preparat
   eventBus.off('preparat', actualitzarPerfil);
   eventBus.off('preparat', enviarJugadors);
+  eventBus.off('jugador-mogut-local', actualizarPosicion);
 
   if (game) {
     game.destroy(true)

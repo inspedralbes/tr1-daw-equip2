@@ -29,6 +29,13 @@ function registrarEscuchas() {
   socket.on(EVENTOS.JUGADOR_ACTUALIZADO, (jugador) => {
   jugadores.actualizar(jugador.id, jugador)
   })
+
+  // actualizamos las posiciones de los jugadores.
+  socket.on(EVENTOS.POSICIONES_JUGADORES, (posiciones) => {
+      posiciones.forEach((posicion) => {
+          jugadores.actualizar(posicion.id, posicion)
+      })
+  })
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -63,6 +70,10 @@ export function conectar() {
 export function desconectar() {
   socket.disconnect()
   useJugadoresStore().vaciar()
+
+  clearTimeout(temporizadorMovimiento)
+  temporizadorMovimiento = null
+  ultimaPosicion = null
 }
 
 // Envía un evento al servidor. Usar siempre las constantes de EVENTOS.
@@ -85,4 +96,22 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
 // Solicita al servidor cambiar el estado del jugador y espera su confirmación.
 export function actualizarEstado(estado) {
   return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
+}
+
+let ultimaPosicion = null
+let temporizadorMovimiento = null
+
+// Enviamos la posición del jugador .
+export function actualizarPosicion(posicion) {
+    ultimaPosicion = posicion
+
+    if (temporizadorMovimiento !== null) return
+
+    temporizadorMovimiento = setTimeout(() => {
+        if (socket.connected) {
+            emitir(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, ultimaPosicion)
+        }
+
+        temporizadorMovimiento = null
+    }, 100)
 }

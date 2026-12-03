@@ -145,6 +145,58 @@ Payload:
 ```
 
 El servidor només envia aquesta notificació si el jugador havia completat el registre.
+### 3.5. actualizarPosicionJugador
+
+**Direcció:** Client → Servidor
+
+Envia la posició, la direcció i l'estat de moviment
+del jugador local al servidor.
+
+Payload:
+
+```json
+{
+  "x": 350,
+  "y": 400,
+  "direccio": "dreta",
+  "movent": true
+}
+```
+
+- `x` i `y`: coordenades del jugador.
+- `direccio`: avall, amunt, esquerra o dreta.
+- `movent`: indica si el jugador està caminant.
+
+El client envia l'última posició com a màxim cada 100 ms.
+Quan el jugador s'atura, també envia `movent: false`.
+
+### 3.6. posicionesJugadores
+
+**Direcció:** Servidor → Clients
+
+Envia les posicions actualitzades dels jugadors
+cada 100 ms si hi ha canvis pendents.
+
+Payload:
+
+```json
+[
+  {
+    "id": "socket123",
+    "x": 350,
+    "y": 400,
+    "zona": "recepcio",
+    "direccio": "dreta",
+    "movent": true
+  }
+]
+```
+
+El client actualitza les dades dels jugadors a Pinia
+i les envia a Phaser mitjançant el bus d'esdeveniments.
+
+Phaser interpola les posicions i reprodueix les
+animacions segons la direcció i l'estat de moviment.
 
 ## 4. Flux de connexió i registre
 
