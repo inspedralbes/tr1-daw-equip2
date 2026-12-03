@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -6,10 +7,12 @@ import JugadorItem from '@/components/lobby/JugadorItem.vue'
 import { useSesionStore } from '@/stores/sesion'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useJugadoresOrdenados } from '@/composables/useJugadoresOrdenados'
+import { actualizarEstado } from '@/services/socket'
 
 const router = useRouter()
 const sesion = useSesionStore()
 const jugadores = useJugadoresStore()
+const errorEntrada = ref('')
 
 // Yo primero y el resto por orden alfabético (composable compartido con el Casino, JAN-06).
 const listaOrdenada = useJugadoresOrdenados()
@@ -19,6 +22,25 @@ function sortir() {
   sesion.salir()
   router.push({ name: 'entrada' })
 }
+
+// Solicita al servidor entrar al casino antes de cambiar de pantalla.
+async function entrarCasino() {
+  errorEntrada.value = ''
+
+  try {
+    const respuesta = await actualizarEstado('casino')
+
+    if (!respuesta.ok) {
+      errorEntrada.value = respuesta.error
+      return
+    }
+
+    router.push({ name: 'casino' })
+  } catch (error) {
+    errorEntrada.value = 'No se ha podido contactar con el servidor.'
+    console.error('Error al entrar al casino:', error)
+  }
+}
 </script>
 
 <template>
@@ -27,6 +49,10 @@ function sortir() {
       <!-- Si se cae el servidor, la lista deja de actualizarse: se avisa. -->
       <p v-if="!sesion.conectado" class="avis" role="alert">
         S'ha perdut la connexió amb el servidor. Surt i torna a entrar.
+      </p>
+
+      <p v-if="errorEntrada" class="avis" role="alert">
+          {{ errorEntrada }}
       </p>
 
       <!-- aria-live: el lector de pantalla anuncia los cambios del contador -->
@@ -53,7 +79,7 @@ function sortir() {
 
       <template #footer>
         <BaseButton variant="secondary" @click="sortir">Sortir</BaseButton>
-        <BaseButton @click="router.push({ name: 'casino' })">Entra al casino</BaseButton>
+        <BaseButton @click="entrarCasino">Entra al casino</BaseButton>
       </template>
     </BaseCard>
   </div>

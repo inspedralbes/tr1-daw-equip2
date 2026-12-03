@@ -1,7 +1,12 @@
 # desplegament automatic a produccio (HUG-10)
 #
-# quan la ci acaba be a main (despres de fusionar dev a main), entra al servidor per ssh
-# i executa deploy/desplegar.sh. tambe es pot llançar a ma: actions -> desplegar -> run workflow.
+# quan la ci acaba be a main (despres de fusionar dev a main):
+#   1. posa el tag de la versio al commit i crea la release a github
+#   2. entra al servidor per ssh i executa deploy/desplegar.sh
+# tambe es pot llançar a ma: actions -> desplegar -> run workflow.
+#
+# la versio surt del titol de la pr de dev a main (p. ex. «Versió v0.2.0»).
+# si el titol no en porta, puja l'ultim numero del tag anterior (v0.1.1 -> v0.1.2).
 #
 # necessita el secret DEPLOY_SSH_KEY (settings -> secrets and variables -> actions).
 # al servidor, aquesta clau nomes pot executar deploy/desplegar.sh (doc/desplegament.md).
@@ -26,12 +31,80 @@ permissions:
   contents: read
 
 jobs:
-  desplegar:
-    name: desplegar
+  etiquetar:
+    name: etiquetar
     # nomes si la ci de main ha passat (per un push, no per una pr), o si algu l'ha llançat a ma
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    # per crear el tag i la release
+    permissions:
+      contents: write
+    steps:
+      - name: Posar el tag i crear la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          # llançat a ma: l'ultim commit de main
+          if [ -z "$COMMIT" ]; then
+            COMMIT=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          fi
+
+          # tots els tags del repo: nom i commit
+          tags=$(gh api "repos/$GH_REPO/tags" --paginate --jq '.[] | [.name, .commit.sha] | @tsv')
+
+          # si aquest commit ja te tag no es fa res (p. ex. si es torna a llançar)
+          ja=$(printf '%s\n' "$tags" | awk -F'\t' -v c="$COMMIT" '$2 == c && !fet { print $1; fet = 1 }')
+          if [ -n "$ja" ]; then
+            echo "el commit ${COMMIT:0:7} ja te el tag $ja"
+            exit 0
+          fi
+
+          # l'ultima versio, per ordre de numero (v0.1.10 va despres de v0.1.9)
+          ultima=$(printf '%s\n' "$tags" | cut -f1 | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
+
+          # la versio del titol de la pr que ha portat aquest commit a main
+          titol=$(gh api "repos/$GH_REPO/commits/$COMMIT/pulls" --jq '[.[] | select(.base.ref == "main") | .title][0] // ""')
+          versio=$(printf '%s\n' "$titol" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+          echo "pr: ${titol:-cap}"
+
+          if [ -n "$versio" ] && printf '%s\n' "$tags" | cut -f1 | grep -xF "$versio" > /dev/null; then
+            echo "::warning::el tag $versio ja existeix en un altre commit. es puja el numero de l'ultim tag"
+            versio=""
+          fi
+
+          if [ -z "$versio" ]; then
+            if [ -z "$ultima" ]; then
+              versio="v0.1.0"
+            else
+              IFS=. read -r major minor patch <<< "${ultima#v}"
+              versio="v$major.$minor.$((patch + 1))"
+            fi
+          fi
+
+          echo "versio: $versio (commit ${COMMIT:0:7}, tag anterior: ${ultima:-cap})"
+
+          # crea el tag al commit i la release amb la llista de prs des de la versio anterior
+          if [ -n "$ultima" ]; then
+            gh release create "$versio" --target "$COMMIT" --title "$versio" --generate-notes --notes-start-tag "$ultima"
+          else
+            gh release create "$versio" --target "$COMMIT" --title "$versio" --generate-notes
+          fi
+
+  desplegar:
+    name: desplegar
+    needs: etiquetar
+    # mateixa condicio. si el tag falla, es desplega igualment
+    if: >-
+      ${{ !cancelled() && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      ) }}
     runs-on: ubuntu-latest
     steps:
       - name: Preparar la clau ssh

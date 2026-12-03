@@ -1,0 +1,147 @@
+const EVENTOS = require('../../shared/eventos');
+const { SPAWN, obtenerZona } = require('../../shared/zonas');
+
+const jugadores = new Map();
+
+function configurarJugadores(io, socket) {
+  socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos, responder) => {
+    const responderRegistro =
+      typeof responder === 'function' ? responder : () => {};
+
+    if (jugadores.has(socket.id)) {
+      return responderRegistro({ ok: false, error: 'Ja estàs registrat.' });
+    }
+
+    if (!datos || typeof datos !== 'object' ||
+        typeof datos.nombre !== 'string') {
+      return responderRegistro({
+        ok: false,
+        error: 'Dades de registre no vàlides.'
+      });
+    }
+
+    const nombre = datos.nombre.trim();
+
+    if (nombre.length < 2 || nombre.length > 20) {
+      return responderRegistro({
+        ok: false,
+        error: 'El nom ha de tenir entre 2 i 20 caràcters.'
+      });
+    }
+
+    const nombreOcupado = Array.from(jugadores.values()).some(
+      jugador => jugador.nombre.toLowerCase() === nombre.toLowerCase()
+    );
+
+    if (nombreOcupado) {
+      return responderRegistro({
+        ok: false,
+        error: 'Aquest nom ja està en ús. Tria un altre.'
+      });
+    }
+
+    if (typeof datos.avatar !== 'string' ||
+        !/^[a-z0-9-]{1,30}$/.test(datos.avatar)) {
+      return responderRegistro({ ok: false, error: 'Tria un avatar.' });
+    }
+
+    if (typeof datos.color !== 'string' ||
+        !/^#[0-9a-fA-F]{6}$/.test(datos.color)) {
+      return responderRegistro({ ok: false, error: 'Tria un color.' });
+    }
+
+    const jugador = {
+      id: socket.id,
+      nombre,
+      avatar: datos.avatar,
+      color: datos.color,
+      estado: 'lobby',
+      x: null,
+      y: null,
+      zona: null
+    };
+
+    jugadores.set(socket.id, jugador);
+
+    socket.emit(
+      EVENTOS.LISTA_JUGADORES,
+      Array.from(jugadores.values())
+    );
+
+    for (const [id] of jugadores) {
+      if (id !== socket.id) {
+        io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
+      }
+    }
+
+    console.log('Jugador registrado:', jugador);
+    responderRegistro({ ok: true });
+  });
+
+  // Cambia al jugador entre el lobby y el casino.
+  socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos, responder) => {
+    const responderEstado =
+      typeof responder === 'function' ? responder : () => {};
+
+    const jugador = jugadores.get(socket.id);
+
+    if (!jugador) {
+      return responderEstado({
+        ok: false,
+        error: 'El jugador no está registrado.'
+      });
+    }
+
+    if (!datos || !['lobby', 'casino'].includes(datos.estado)) {
+      return responderEstado({
+        ok: false,
+        error: 'Estado no vàlid.'
+      });
+    }
+
+    if (datos.estado === 'casino') {
+      const zonaSpawn = obtenerZona(SPAWN.x, SPAWN.y);
+
+      const jugadoresEnZona = Array.from(jugadores.values()).filter(
+        otro => otro.id !== socket.id && otro.zona === zonaSpawn.nombre
+      ).length;
+
+      if (jugadoresEnZona >= zonaSpawn.capacidad) {
+        return responderEstado({
+          ok: false,
+          error: 'La recepció està plena.'
+        });
+      }
+
+      jugador.estado = 'casino';
+      jugador.x = SPAWN.x;
+      jugador.y = SPAWN.y;
+      jugador.zona = zonaSpawn.nombre;
+    } else {
+      jugador.estado = 'lobby';
+      jugador.x = null;
+      jugador.y = null;
+      jugador.zona = null;
+    }
+
+    io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
+
+    console.log('Estado actualizado:', jugador);
+    responderEstado({ ok: true, jugador });
+  });
+
+  socket.on('disconnect', () => {
+    const jugador = jugadores.get(socket.id);
+
+    if (!jugador) return;
+
+    jugadores.delete(socket.id);
+    console.log('Jugador desconectado:', jugador);
+
+    for (const [id] of jugadores) {
+      io.to(id).emit(EVENTOS.JUGADOR_DESCONECTADO, socket.id);
+    }
+  });
+}
+
+module.exports = { configurarJugadores, jugadores };

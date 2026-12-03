@@ -4,16 +4,33 @@
 
 Aquest document defineix el protocol de comunicació entre el client i el servidor mitjançant Socket.IO.
 
-La primera versió del protocol gestiona el registre dels jugadors, les notificacions de connexió i desconnexió i la llista de jugadors connectats.
+La versió 1 del protocol gestiona:
 
-## 2. Identificació dels jugadors
+- El registre dels jugadors.
+- La validació de les dades dels jugadors.
+- La llista de jugadors connectats.
+- Les notificacions de connexió i desconnexió.
+- Les respostes de confirmació del servidor (*acknowledgements*).
 
-Cada jugador tindrà les dades següents:
+## 2. Identificació i dades dels jugadors
+
+Cada jugador registrat tindrà les dades següents:
 
 - `id`: identificador únic generat pel servidor mitjançant `socket.id`.
-- `nombre`: nom del jugador proporcionat pel client durant el registre.
-- `avatar` *(canvi Jose)*: identificador del personatge, p. ex. `avatar-1` (minúscules, números i guions, màxim 30). La llista d'avatars s'ha d'acordar amb Phaser.
-- `color` *(canvi Jose)*: color hexadecimal de 6 dígits, p. ex. `#d4a017`.
+- `nombre`: nom del jugador proporcionat pel client.
+- `avatar`: identificador de l'avatar seleccionat. La llista d'avatars disponibles s'ha d'acordar amb la implementació de Phaser.
+- `color`: color del jugador en format hexadecimal.
+
+Exemple:
+
+```json
+{
+  "id": "socket123",
+  "nombre": "Miguel",
+  "avatar": "avatar-1",
+  "color": "#d4a017"
+}
+```
 
 El servidor és responsable de generar i gestionar els identificadors dels jugadors.
 
@@ -35,27 +52,49 @@ Payload:
 }
 ```
 
-El servidor comprova que el nom sigui vàlid i registra el jugador.
+El servidor valida les dades abans de registrar el jugador:
 
-> **Canvis proposats per Jose (JAN-02)** respecte a la versió de Miguel:
->
-> - El payload porta també `avatar` i `color`, i el servidor els valida.
-> - El nom ha de tenir **entre 2 i 20 caràcters** (abans, entre 1 i 20) i **no es pot repetir** (sense distingir majúscules).
-> - El servidor **respon** amb l'*acknowledgement* de Socket.IO, perquè el client sàpiga si ha entrat:
->
-> ```js
-> socket.emit('registrarJugador', { nombre, avatar, color }, (resposta) => {
->   // resposta = { ok: true }  o  { ok: false, error: 'El nom ha de tenir entre 2 i 20 caràcters.' }
-> })
-> ```
->
-> Errors possibles (el text es pot mostrar directament a la interfície): `Ja estàs registrat.` · `Dades de registre no vàlides.` · `El nom ha de tenir entre 2 i 20 caràcters.` · `Aquest nom ja està en ús. Tria'n un altre.` · `Tria un avatar.` · `Tria un color.`
+- El nom ha de ser una cadena de text d'entre 2 i 20 caràcters, després d'eliminar els espais inicials i finals.
+- No es permeten noms duplicats, sense distingir entre majúscules i minúscules.
+- L'avatar ha de ser una cadena de fins a 30 caràcters i només pot contenir lletres minúscules, números i guions.
+- El color ha de tenir el format hexadecimal `#RRGGBB`.
+- Un mateix socket no pot registrar-se més d'una vegada.
+
+**Resposta del servidor (ACK):**
+
+Registre correcte:
+
+```json
+{
+  "ok": true
+}
+```
+
+Registre rebutjat:
+
+```json
+{
+  "ok": false,
+  "error": "Motiu del rebuig"
+}
+```
+
+El servidor utilitza aquesta resposta per comunicar al client si el registre s'ha completat correctament.
+
+Errors possibles que pot retornar el servidor:
+
+- `Ja estàs registrat.`
+- `Dades de registre no vàlides.`
+- `El nom ha de tenir entre 2 i 20 caràcters.`
+- `Aquest nom ja està en ús. Tria'n un altre.`
+- `Tria un avatar.`
+- `Tria un color.`
 
 ### 3.2. listaJugadores
 
 **Direcció:** Servidor → Client
 
-Envia al jugador que acaba de registrar-se la llista de jugadors que ja estan connectats, incloent-hi el mateix jugador.
+Envia al jugador que acaba de registrar-se la llista completa dels jugadors connectats, incloent-hi el mateix jugador.
 
 Payload:
 
@@ -78,7 +117,7 @@ Payload:
 
 ### 3.3. jugadorConectado
 
-**Direcció:** Servidor → Altres clients
+**Direcció:** Servidor → Altres clients registrats
 
 Notifica als altres jugadors registrats que un jugador nou s'ha connectat.
 
@@ -89,13 +128,13 @@ Payload:
   "id": "socket789",
   "nombre": "Jordi",
   "avatar": "avatar-3",
-  "color": "#b3261e"
+  "color": "#ff0000"
 }
 ```
 
 ### 3.4. jugadorDesconectado
 
-**Direcció:** Servidor → Altres clients
+**Direcció:** Servidor → Altres clients registrats
 
 Notifica que un jugador registrat s'ha desconnectat.
 
@@ -105,36 +144,42 @@ Payload:
 "socket123"
 ```
 
-El servidor només ha d'enviar aquesta notificació si el jugador havia completat el registre.
+El servidor només envia aquesta notificació si el jugador havia completat el registre.
 
-## 4. Flux de connexió
+## 4. Flux de connexió i registre
 
 1. El client estableix una connexió amb el servidor Socket.IO.
-2. El servidor detecta la connexió mitjançant l'esdeveniment `connection`.
-3. El client envia `registrarJugador` amb el seu nom, avatar i color.
-4. El servidor valida les dades i registra el jugador. Si no són vàlides, respon `{ ok: false, error }` i no el registra *(canvi Jose)*.
-5. El servidor envia `listaJugadores` al nou jugador.
-6. El servidor emet `jugadorConectado` a la resta de jugadors registrats.
-7. El servidor respon `{ ok: true }` al nou jugador *(canvi Jose)*.
+2. El servidor detecta la connexió mitjançant l'esdeveniment intern `connection`.
+3. El client envia `registrarJugador` amb el nom, l'avatar i el color.
+4. El servidor valida les dades rebudes.
+5. Si les dades són correctes, el servidor crea i emmagatzema el jugador.
+6. El servidor envia `listaJugadores` al jugador que acaba de registrar-se.
+7. El servidor emet `jugadorConectado` a la resta de jugadors registrats.
+8. El servidor respon al client mitjançant l'ACK amb `{ "ok": true }`.
+9. Si el registre és rebutjat, el servidor respon amb `{ "ok": false, "error": "..." }`.
 
 ## 5. Flux de desconnexió
 
 1. Un jugador perd la connexió o tanca la pàgina.
-2. Socket.IO detecta la desconnexió mitjançant l'esdeveniment `disconnect`.
-3. El servidor elimina el jugador de la llista de jugadors connectats.
-4. El servidor emet `jugadorDesconectado` a la resta de jugadors.
+2. Socket.IO detecta la desconnexió mitjançant l'esdeveniment intern `disconnect`.
+3. El servidor comprova si el jugador estava registrat.
+4. Si estava registrat, l'elimina de la llista de jugadors connectats.
+5. El servidor emet `jugadorDesconectado` a la resta de jugadors registrats.
 
 ## 6. Consideracions generals
 
 - El servidor és l'autoritat sobre la informació dels jugadors connectats.
 - Els identificadors dels jugadors sempre els genera el servidor.
 - Els clients no poden registrar identificadors propis.
-- Els noms dels jugadors han de ser validats abans del registre.
+- Les dades dels jugadors s'han de validar abans del registre.
+- Els noms dels jugadors no poden estar repetits, independentment de les majúscules i minúscules.
 - Els esdeveniments `connection` i `disconnect` són esdeveniments interns de Socket.IO.
 - Els esdeveniments definits en aquest document són esdeveniments personalitzats de l'aplicació.
+- El registre utilitza el mecanisme ACK de Socket.IO per confirmar el resultat al client.
+- El client espera un màxim de 5 segons la resposta del servidor abans de considerar que la petició ha fallat.
 
 ## 7. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 
-Les futures ampliacions, com la sincronització de moviments, les posicions dels jugadors i les interaccions amb elements del casino, s'incorporaran en versions posteriors.
+Les futures ampliacions, com la sincronització dels moviments, les posicions dels jugadors, els estats i les interaccions amb elements del casino, s'incorporaran en versions posteriors.
