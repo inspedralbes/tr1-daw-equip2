@@ -4,7 +4,7 @@ Aquest document és la part de WebRTC del protocol de comunicació. Quan en Migu
 
 El **vídeo no passa pel servidor**: viatja directe entre navegadors. El servidor de Socket.IO només reenvia l'oferta, la resposta i els candidats ICE entre usuaris de la **mateixa sala de vídeo**.
 
-- Servidor: `senyalitzacio-webrtc.js` (carregat des de `server.js`).
+- Servidor: `senyalitzacio-webrtc.js` (carregat des de `server/sockets/index.js`).
 - Client: `client/src/composables/useSalaVideo.js` (usa el socket que li passes; no en crea cap).
 
 ## Com funciona

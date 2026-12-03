@@ -25,6 +25,10 @@ function registrarEscuchas() {
   socket.on(EVENTOS.LISTA_JUGADORES, (lista) => jugadores.establecerLista(lista))
   socket.on(EVENTOS.JUGADOR_CONECTADO, (jugador) => jugadores.agregar(jugador))
   socket.on(EVENTOS.JUGADOR_DESCONECTADO, (id) => jugadores.eliminar(id))
+  
+  socket.on(EVENTOS.JUGADOR_ACTUALIZADO, (jugador) => {
+  jugadores.actualizar(jugador.id, jugador)
+  })
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -65,8 +69,10 @@ export function desconectar() {
 export function emitir(evento, datos) {
   socket.emit(evento, datos)
 }
-// Envía un evento y espera la respuesta del servidor (acknowledgement de Socket.IO).
-// Si el servidor no contesta en `esperaMs`, la promesa falla con un error.
+
+// Envía un evento y espera la respuesta del servidor (ACK).
+// Si el servidor no responde dentro del tiempo establecido,
+// la promesa se rechaza con un error.
 export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
   return new Promise((resolve, reject) => {
     socket.timeout(esperaMs).emit(evento, datos, (error, respuesta) => {
@@ -74,4 +80,9 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
       else resolve(respuesta)
     })
   })
+}
+
+// Solicita al servidor cambiar el estado del jugador y espera su confirmación.
+export function actualizarEstado(estado) {
+  return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
 }

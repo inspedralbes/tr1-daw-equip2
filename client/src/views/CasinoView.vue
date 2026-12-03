@@ -1,13 +1,34 @@
 <script setup>
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
 import PanelPresencia from '@/components/casino/PanelPresencia.vue'
 import ContadorFichas from '@/components/casino/ContadorFichas.vue'
 import { iniciarSimulacion } from '@/services/simulacionZonas' // ⚠️ PROVISIONAL hasta MIG-05
+import { actualizarEstado } from '@/services/socket'
 
 const router = useRouter()
+const errorSalida = ref('')
+
+// Avisa al servidor de que el jugador abandona el casino.
+async function sortirCasino() {
+  errorSalida.value = ''
+
+  try {
+    const respuesta = await actualizarEstado('lobby')
+
+    if (!respuesta.ok) {
+      errorSalida.value = respuesta.error
+      return
+    }
+
+    router.push({ name: 'resum' })
+  } catch (error) {
+    errorSalida.value = 'No s\'ha pogut contactar amb el servidor.'
+    console.error('Error al sortir del casino:', error)
+  }
+}
 
 // ⚠️ PROVISIONAL: datos simulados de zonas y fichas, solo en desarrollo (npm run dev).
 // import.meta.env.DEV es false en el build de producción, así que allí no se ejecuta nunca.
@@ -26,9 +47,13 @@ onUnmounted(() => {
       <h1>Casino</h1>
       <div class="casino__accions">
         <ContadorFichas />
-        <BaseButton variant="danger" @click="router.push({ name: 'resum' })">Sortir</BaseButton>
+        <BaseButton variant="danger" @click="sortirCasino">Sortir</BaseButton>
       </div>
     </div>
+
+    <p v-if="errorSalida" role="alert">
+      {{ errorSalida }}
+    </p>
 
     <div class="casino__cos">
       <div class="casino__game" aria-label="Espai del casino">
