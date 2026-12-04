@@ -8,7 +8,7 @@ const EVENTOS = Object.freeze({
   ACTUALIZAR_POSICION_JUGADOR: 'actualizarPosicionJugador',
   POSICIONES_JUGADORES: 'posicionesJugadores',
   ACTUALIZAR_ESTADO_LLAMADA: 'actualizarEstadoLlamada',
-  // Chat (JAN-07). ⚠️ Nombres PROPUESTOS a Miguel para MIG-06: confirmar con shared/eventos.js
+  // Chat (JAN-07 en el cliente, MIG-06 en el servidor). Iguales que en shared/eventos.js
   ENVIAR_MENSAJE: 'enviarMissatge',
   MENSAJE_CHAT: 'missatgeXat',
 })

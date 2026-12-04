@@ -295,7 +295,83 @@ El client actualitza les dades dels jugadors a Pinia i les envia a Phaser mitjan
 
 Phaser interpola les posicions i reprodueix les animacions segons la direcció i l'estat de moviment.
 
+### 3.8. enviarMissatge
 
+**Direcció:** Client → Servidor
+
+Envia un missatge al xat (MIG-06). El panell del xat del client és `PanelChat.vue` (JAN-07).
+
+Payload:
+
+```json
+{
+  "canal": "mesa",
+  "text": "Algú per una partida?"
+}
+```
+
+- `canal`: `general` (tot el casino) o `mesa` (només els de la mateixa zona).
+- `text`: el missatge.
+
+La zona no s'envia: el servidor fa servir la zona on és el jugador.
+
+El servidor valida el missatge abans de repartir-lo:
+
+- El jugador ha d'estar dins del casino.
+- El canal ha de ser `general` o `mesa`. Per escriure a `mesa`, el jugador ha de ser en una zona.
+- Els caràcters de control (salts de línia, tabuladors…) es tornen espais i es treuen els espais de les puntes.
+- El text no pot quedar buit ni passar de 200 caràcters.
+- Com a molt 5 missatges cada 5 segons per jugador.
+
+L'HTML del text no s'escapa al servidor: el client el pinta amb `{{ }}` de Vue, que ja l'escapa. Si s'escapés als dos llocs, un `<` es veuria com `&lt;`. Per això el client no ha de fer servir mai `v-html` amb els missatges.
+
+**Resposta del servidor (ACK):**
+
+Missatge enviat:
+
+```json
+{
+  "ok": true
+}
+```
+
+Missatge rebutjat:
+
+```json
+{
+  "ok": false,
+  "error": "Massa missatges seguits. Espera uns segons."
+}
+```
+
+Els errors ja venen en català per mostrar-los a l'usuari: `Has d'estar dins del casino.`, `Missatge no vàlid.`, `Canal no vàlid.`, `No ets a cap taula.`, `El missatge és buit.`, `Màxim 200 caràcters.` i `Massa missatges seguits. Espera uns segons.`
+
+### 3.9. missatgeXat
+
+**Direcció:** Servidor → Clients
+
+Reparteix un missatge del xat. Si el canal és `general`, arriba a tots els jugadors que són dins del casino. Si és `mesa`, només als que són a la mateixa zona que l'autor. També arriba a l'autor, que el veu com els altres.
+
+Payload:
+
+```json
+{
+  "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "canal": "mesa",
+  "zona": "roulette",
+  "autor": {
+    "id": "socket123",
+    "nombre": "Miguel",
+    "color": "#d4a017"
+  },
+  "text": "Algú per una partida?",
+  "hora": 1796292266000
+}
+```
+
+- `id`: identificador únic del missatge. El client el fa servir per no repetir-lo.
+- `zona`: la zona de l'autor si el canal és `mesa`, o `null` si és `general`.
+- `hora`: el moment en què el servidor l'ha rebut, en mil·lisegons (`Date.now()`).
 
 ## 4. Flux de connexió i registre
 
@@ -330,9 +406,10 @@ Phaser interpola les posicions i reprodueix les animacions segons la direcció i
 - El client espera un màxim de 5 segons la resposta del servidor abans de considerar que la petició ha fallat.
 - Les posicions dels jugadors es difonen en lots cada 100 ms.
 - Només es processen els moviments dels jugadors que es troben dins del casino.
+- Només poden fer servir el xat els jugadors que es troben dins del casino.
 
 ## 7. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 
-Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, i la sincronització dels moviments en temps real.
+Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real i el xat general i de taula.
