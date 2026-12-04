@@ -25,6 +25,47 @@ export class CasinoScene extends Phaser.Scene {
         map.createLayer('furniture', tileset, 0, 0);
         map.createLayer('decorations', tileset, 0, 0);
 
+
+        // Llegim les zones del mapa.
+        this.zones = {};
+
+        const capaZones = map.getObjectLayer('zones');
+
+        capaZones?.objects.forEach((obj) => {
+            const props = this.obtenirPropietats(obj);
+
+            const cx = obj.x + (obj.width || 0) / 2;
+            const cy = obj.y + (obj.height || 0) / 2;
+
+            // Creem el ressaltat de la zona.
+            const rectangle = this.add.rectangle(
+                cx, cy, obj.width, obj.height, 0xffff00, 0.15
+            );
+
+            rectangle.setStrokeStyle(2, 0xffff00);
+            rectangle.setVisible(false);
+
+            // Creem l'etiqueta amb el nom de la zona.
+            const etiqueta = this.add.text(cx, obj.y + 10, props.nomSala,
+                { fontSize: '16px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' }).setOrigin(0.5);
+
+            etiqueta.setDepth(21);
+            etiqueta.setVisible(false);
+            // Mostrem l'ocupació de la zona.
+            const ocupacio = this.add.text(cx, obj.y + 30, `0/${props.capacitat}`,
+                { fontSize: '13px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' }).setOrigin(0.5);
+
+            ocupacio.setDepth(21);
+
+            this.zones[obj.name] = {
+                rectangle: rectangle,
+                etiqueta: etiqueta,
+                ocupacio: ocupacio,
+                nom: props.nomSala,
+                capacitat: props.capacitat
+            };
+        });
+
         // Busquem el punt d'aparició del jugador
         const spawn = map.getObjectLayer('spawn').objects.find(
             (obj) => obj.name === 'playerSpawn'
@@ -88,30 +129,46 @@ export class CasinoScene extends Phaser.Scene {
             this.etiqueta.setText(nom);
             this.jugador.setTint(Number(color.replace('#', '0x')));
 
-};
+        };
 
-eventBus.on('perfil:local', this.rebrePerfil);
+        eventBus.on('perfil:local', this.rebrePerfil);
 
-// Inicialitzem el multijugador
-this.multijugador = new Multiplayer(this);
+        // Inicialitzem el multijugador
+        this.multijugador = new Multiplayer(this);
 
-this.events.once('shutdown', () => {
-    this.multijugador.destroy();
-});
+        this.events.once('shutdown', () => {
+            this.multijugador.destroy();
+        });
 
-this.events.once('destroy', () => {
-    this.multijugador.destroy();
-});
+        this.events.once('destroy', () => {
+            this.multijugador.destroy();
+        });
 
-eventBus.emit('preparat');
+        // Escoltem els canvis d'ocupació de les zones.
+        this.rebreOcupacio = (tots) => {
+            this.actualitzarOcupacio(tots);
+        };
 
-// Eliminem el listener quan es destrueix l'escena
-this.events.once('shutdown', () => {
-    eventBus.off('perfil:local', this.rebrePerfil);
-});
-this.events.once('destroy', () => {
-    eventBus.off('perfil:local', this.rebrePerfil);
-});
+        eventBus.on('zones:ocupacio', this.rebreOcupacio);
+
+        // Escoltem els canvis de zona del jugador.
+        this.rebreZona = (nomZona) => {
+            this.actualitzarZona(nomZona);
+        };
+
+        eventBus.on('zona:actual', this.rebreZona);
+
+        eventBus.emit('preparat');
+
+        // Eliminem el listener quan es destrueix l'escena
+        this.events.once('shutdown', () => {
+            eventBus.off('perfil:local', this.rebrePerfil);
+            eventBus.off('zona:actual', this.rebreZona);
+        });
+        this.events.once('destroy', () => {
+            eventBus.off('perfil:local', this.rebrePerfil);
+            eventBus.off('zona:actual', this.rebreZona);
+        });
 
     }
     // Creem les animacions en les quatre direccions
@@ -132,6 +189,46 @@ this.events.once('destroy', () => {
             });
         });
     }
+
+    // Obtenim les propietats dels objectes de Tiled
+    obtenirPropietats(obj) {
+        const resultat = {};
+        (obj.properties || []).forEach((p) => {
+            resultat[p.name] = p.value;
+        });
+        return resultat;
+
+    }
+
+    // Ressaltem la zona on es troba el jugador.
+    actualitzarZona(nomZona) {
+        for (const nom of Object.keys(this.zones)) {
+            const zona = this.zones[nom];
+            zona.rectangle.setVisible(nom === nomZona);
+            zona.etiqueta.setVisible(nom === nomZona);
+
+        }
+
+    }
+
+    // Actualitzem l'ocupació de les zones.
+    actualitzarOcupacio(tots) {
+        for (const nom of Object.keys(this.zones)) {
+            const zona = this.zones[nom];
+            const quantitat = tots[nom] ?? 0;
+
+            zona.ocupacio.setText(`${quantitat}/${zona.capacitat}`);
+
+            if (quantitat >= zona.capacitat) {
+                zona.ocupacio.setText(`${quantitat}/${zona.capacitat} - Plena`);
+                zona.ocupacio.setColor('#ff0000');
+            } else {
+                zona.ocupacio.setColor('#ffffff');
+            }
+        }
+    }
+
+    
     update() {
         // Comprovem que el jugador existeix
         if (!this.jugador) return;
