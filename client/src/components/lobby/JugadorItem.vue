@@ -28,10 +28,13 @@ const enCasino = computed(() => props.jugador.estado === 'casino')
       {{ jugador.nombre }}
       <span v-if="esYo" class="jugador__jo">(tu)</span>
     </span>
-
-    <span class="jugador__estat" :class="{ 'jugador__estat--casino': enCasino }">
-      {{ enCasino ? 'Al casino' : 'Al lobby' }}
-    </span>
+    <!-- Slot con contenido por defecto: el lobby no pasa nada y se ve el estado;
+         el panel del casino lo sustituye por la zona (JAN-06). -->
+    <slot name="etiqueta">
+      <span class="jugador__estat" :class="{ 'jugador__estat--casino': enCasino }">
+        {{ enCasino ? 'Al casino' : 'Al lobby' }}
+      </span>
+    </slot>
   </li>
 </template>
 

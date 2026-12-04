@@ -4,10 +4,8 @@
 // llaman a las acciones de los stores, y este servicio pasa a los stores lo que llega del servidor.
 import { io } from 'socket.io-client'
 import EVENTOS from './eventos'
+import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
-
-// Docker pasa la URL en VITE_SERVER_URL. Fuera de Docker se usa el servidor local.
-const URL_SERVIDOR = import.meta.env.VITE_SERVER_URL ?? 'http://localhost:3000'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
 export const socket = io(URL_SERVIDOR, { autoConnect: false })
@@ -25,12 +23,24 @@ function registrarEscuchas() {
   socket.on(EVENTOS.LISTA_JUGADORES, (lista) => jugadores.establecerLista(lista))
   socket.on(EVENTOS.JUGADOR_CONECTADO, (jugador) => jugadores.agregar(jugador))
   socket.on(EVENTOS.JUGADOR_DESCONECTADO, (id) => jugadores.eliminar(id))
+  
+  socket.on(EVENTOS.JUGADOR_ACTUALIZADO, (jugador) => {
+    jugadores.actualizar(jugador.id, jugador)
+  })
+
+  // Recibimos las posiciones agrupadas de los jugadores.
+  socket.on(EVENTOS.POSICIONES_JUGADORES, (posiciones) => {
+    jugadores.actualizarPosiciones(posiciones)
+  })
+
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
 // o con un error si el servidor no responde.
-export function conectar() {
+// El token (JAN-08) viaja en el handshake: así el servidor sabe qué cuenta es este socket.
+export function conectar(token = null) {
   registrarEscuchas()
+  socket.auth = token ? { token } : {}
 
   if (socket.connected) return Promise.resolve(socket.id)
 
@@ -59,14 +69,20 @@ export function conectar() {
 export function desconectar() {
   socket.disconnect()
   useJugadoresStore().vaciar()
+
+  clearTimeout(temporizadorMovimiento)
+  temporizadorMovimiento = null
+  ultimaPosicion = null
 }
 
 // Envía un evento al servidor. Usar siempre las constantes de EVENTOS.
 export function emitir(evento, datos) {
   socket.emit(evento, datos)
 }
-// Envía un evento y espera la respuesta del servidor (acknowledgement de Socket.IO).
-// Si el servidor no contesta en `esperaMs`, la promesa falla con un error.
+
+// Envía un evento y espera la respuesta del servidor (ACK).
+// Si el servidor no responde dentro del tiempo establecido,
+// la promesa se rechaza con un error.
 export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
   return new Promise((resolve, reject) => {
     socket.timeout(esperaMs).emit(evento, datos, (error, respuesta) => {
@@ -74,4 +90,32 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
       else resolve(respuesta)
     })
   })
+}
+
+// Solicita al servidor cambiar el estado del jugador y espera su confirmación.
+export function actualizarEstado(estado) {
+  return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
+}
+
+let ultimaPosicion = null
+let temporizadorMovimiento = null
+
+// Enviamos la posición del jugador .
+export function actualizarPosicion(posicion) {
+    ultimaPosicion = posicion
+
+    if (temporizadorMovimiento !== null) return
+
+    temporizadorMovimiento = setTimeout(() => {
+        if (socket.connected) {
+            emitir(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, ultimaPosicion)
+        }
+
+        temporizadorMovimiento = null
+    }, 100)
+}
+
+// Enviar l'estat de la videotrucada al servidor.
+export function actualizarEstadoLlamada(datos) {
+  emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
 }

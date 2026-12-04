@@ -7,14 +7,14 @@ export class CasinoScene extends Phaser.Scene {
     constructor() {super('CasinoScene');
     }
     preload() {
-        this.load.image('tiles_casino', '/assets/tilesets/casino_tiles.png');  
+        this.load.image('tiles_casino', '/assets/tilesets/casino_tiles.png');
         this.load.tilemapTiledJSON('mapa_casino', '/assets/maps/casino.json');
 
         // Carreguem el spritesheet del jugador
         this.load.spritesheet('jugador', '/assets/sprites/npc01_spritesheet.png', {
         frameWidth: 30,
         frameHeight: 48
-        });  
+        });
     }
     create() {
         const map = this.make.tilemap({ key: 'mapa_casino' });
@@ -97,7 +97,7 @@ export class CasinoScene extends Phaser.Scene {
 
 
         // Creem les animacions del jugador
-        
+
         this.crearAnimacions();
 
         // Fotograma del jugador quan està quiet
@@ -243,7 +243,7 @@ eventBus.on('controls:bloquejar', this.rebreControls);
             this.jugador.anims.stop();
             this.jugador.setFrame(this.frameQuiets[this.direccio]);
 
-            
+
         }
         // Actualitzem la posició de l'etiqueta del jugador
         this.etiqueta.setPosition(this.jugador.x, this.jugador.y - 30);
@@ -251,7 +251,6 @@ eventBus.on('controls:bloquejar', this.rebreControls);
         this.multijugador.actualitzar();
 
         this.comprovarProximitat();
-
         
     }
 }

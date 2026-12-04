@@ -4,7 +4,7 @@ Aquest document és la part de WebRTC del protocol de comunicació. Quan en Migu
 
 El **vídeo no passa pel servidor**: viatja directe entre navegadors. El servidor de Socket.IO només reenvia l'oferta, la resposta i els candidats ICE entre usuaris de la **mateixa sala de vídeo**.
 
-- Servidor: `senyalitzacio-webrtc.js` (carregat des de `server.js`).
+- Servidor: `senyalitzacio-webrtc.js` (carregat des de `server/sockets/index.js`).
 - Client: `client/src/composables/useSalaVideo.js` (usa el socket que li passes; no en crea cap).
 
 ## Com funciona
@@ -66,8 +66,65 @@ Amb una sola webcam a Windows, la segona finestra no la podrà obrir. Per provar
 
 ## Pendent (històries següents)
 
-- **JOR-03:** `webrtc:join` es farà a partir dels esdeveniments de zona de MIG-05, no d'un botó.
-- **JOR-04:** botons de micro i càmera, i enviament de l'estat al servidor.
 - **JOR-05:** `iceServers` amb TURN i credencials temporals (`useSalaVideo(socket, { iceServers })` ja els accepta).
 - **MIG-02:** moure els noms d'aquests esdeveniments a `shared/eventos.js`.
 - Reconnexió si cau el socket (JOR-10): ara, si el servidor es reinicia, cal tornar a entrar.
+
+## JOR-03 — Videotrucada automàtica per zones
+
+Quan un jugador entra a la zona de ruleta (`roulette`) o blackjack (`blackjack`), s'uneix automàticament a la videotrucada de la taula.
+
+- En sortir de la zona, es tanca la trucada i s'alliberen la càmera i el micròfon.
+- En canviar de taula, es tanca la trucada anterior i s'inicia la nova.
+- Els participants s'actualitzen al store `llamada`.
+- El servidor comprova que el jugador estigui a la zona de la taula abans de permetre l'entrada.
+- S'evita que una petició de permisos pendent iniciï una trucada d'una zona anterior.
+
+Nou codi d'error de `webrtc:error`:
+
+- `ZONA_INVALIDA`: el jugador no està a la zona de la taula sol·licitada.
+
+### Proves realitzades
+
+- Entrada i sortida automàtica de les trucades.
+- Connexió amb tres usuaris.
+- Actualització dels participants.
+- Canvi de taula.
+- Desconnexió d'un jugador.
+- Canvis ràpids de zona.
+
+JOR-04 — Panell de videotrucada i controls
+
+S'ha integrat un panell de videotrucada a la pantalla del casino reutilitzant el component VideoTile.vue.
+
+Funcionalitats
+
+Graella de vídeos dels participants de la taula.
+
+Activació i desactivació del micròfon.
+
+Activació i desactivació de la càmera.
+
+Sortida manual de la videotrucada.
+
+Aplicació de les preferències seleccionades a la pantalla d'entrada.
+
+Indicadors de disponibilitat i estat de la càmera i el micròfon.
+
+Nou esdeveniment
+
+Client → servidor: actualizarEstadoLlamada
+
+Payload:
+
+enLlamada: boolean
+
+microActivo: boolean
+
+camaraActiva: boolean
+
+El servidor valida les dades, comprova que el jugador pertanyi a una sala de vídeo i distribueix l'estat mitjançant l'esdeveniment jugadorActualizado.
+
+Aquestes propietats es podran utilitzar a RIC-06 per mostrar l'estat dels altres jugadors.
+
+En sortir de la trucada, els tres valors es restableixen a false.

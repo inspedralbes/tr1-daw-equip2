@@ -101,7 +101,7 @@ Fora de Docker no fa res.
 | Visió: nom, temàtica, 3 MVP i stretch goal | Aquest README (secció «Visió») | Tot l'equip (modera Jose Andres) |
 | Esbós del mapa i de les zones | `doc/ux.md` | Ricardo |
 | Flux d'usuari i esbossos de les pantalles | `doc/ux.md` | Jose Andres |
-| Diagrama del sistema amb Docker | `doc/arquitectura.md` | Hugo |
+| Diagrama del sistema amb Docker | [doc/arquitectura.md](doc/arquitectura.md) | Hugo |
 | Protocol de Socket.IO v1 | `doc/protocol.md` | Miguel |
 | Senyalització WebRTC i integració Vue ↔ Phaser | `doc/protocol.md` i `doc/arquitectura.md` | Jordi |
 | Product Backlog prioritzat | [doc/backlog.md](doc/backlog.md) i Taiga | Hugo |

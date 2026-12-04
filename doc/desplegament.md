@@ -29,7 +29,7 @@ Al servidor no hi ha entorn de proves: només s'hi desplega `main`. El camí és
 | Accés SSH | Fet |
 | Docker i Docker Compose v2 | Fet |
 | Ports **80 i 443 TCP** | Oberts (comprovat el 30/11) |
-| Ports del TURN: **3478 TCP/UDP**, **5349 TCP** i **UDP 49160–49200** | Oberts al tallafocs. Falta comprovar que arriben des de fora quan hi hagi coturn (HUG-07) |
+| Ports del TURN: **3478 TCP/UDP**, **5349 TCP** i **UDP 49160–49200** | Oberts i comprovats des de fora el 02/12, amb la [prova del TURN](#provar-lo-des-duna-altra-xarxa) |
 | Domini que apunti al servidor | Fet |
 
 ## HTTPS
@@ -78,7 +78,7 @@ Per comprovar que tot està bé: `nginx -t`, `certbot certificates`, `systemctl 
 
 També hi ha fail2ban, que bloqueja les IP que fallen massa vegades en entrar per SSH.
 
-**Compte amb Docker:** els ports que publica un contenidor es salten `ufw`. Al Compose de producció, els ports van sempre amb `127.0.0.1:` al davant (p. ex. `127.0.0.1:3000:3000`), perquè només s'hi pugui arribar a través de Nginx. L'única excepció és coturn, que sí que ha de ser accessible des de fora.
+**Compte amb Docker:** els ports que publica un contenidor es salten `ufw`. Al Compose de producció, els ports van sempre amb `127.0.0.1:` al davant (p. ex. `127.0.0.1:3000:3000`), perquè només s'hi pugui arribar a través de Nginx. coturn no publica ports: fa servir la xarxa del servidor (`network_mode: host`), així que `ufw` sí que se li aplica.
 
 **Com es va fer:**
 
@@ -118,13 +118,14 @@ Els contenidors publiquen els ports només a `127.0.0.1`, així que des de fora 
 | [`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf) | Nginx del servidor: HTTPS i proxy cap als contenidors |
 | [`.env.prod.example`](../.env.prod.example) | Variables de producció. Al servidor es copia a `.env` i s'hi posen contrasenyes noves |
 
-La CI valida `docker-compose.prod.yml` i compila les dues imatges a cada PR, així que un Dockerfile trencat es veu abans d'arribar al servidor.
+La CI valida `docker-compose.prod.yml`, compila les dues imatges i aixeca els contenidors a cada PR: tots han de sortir `healthy` i `/api/health` ha de contestar. Així un Dockerfile trencat es veu abans d'arribar al servidor.
 
 Per a l'equip:
 
 - **`PUBLIC_URL`** (al `.env`) és l'adreça pública. El client la rep en compilar (`VITE_SERVER_URL`) i el servidor, com a `CLIENT_ORIGIN`. Si canvia, s'ha de tornar a compilar el client (`--build`).
 - **Fotos de perfil (JOR-06):** el servidor les ha de desar a `uploads/`, a l'arrel del projecte, i servir-les a `/uploads/`. És un volum, així que es conserven entre desplegaments.
-- **Healthcheck del servidor:** de moment comprova que Socket.IO contesti. Quan hi hagi `/api/health` (MIG-01), es canvia per aquesta ruta.
+- **Fitxer d'entrada del servidor:** `server/server.js`. Si canvia de lloc, s'ha de canviar als dos Dockerfiles del servidor (`server.dev.Dockerfile` i `server.prod.Dockerfile`): si no, el contenidor no arrenca.
+- **Healthcheck del servidor:** comprova que `/api/health` (MIG-01) contesti.
 
 ## Com es desplega
 
@@ -133,7 +134,6 @@ Per a l'equip:
 1. PR de `dev` a `main`, quan `dev` ja s'ha provat en local. Ha de tenir l'aprovació i la CI en verd. **El títol de la PR porta la versió**, p. ex. «Versió v0.2.0».
 2. Es fusiona amb **«Create a merge commit»**, no amb «Squash and merge». Si es fa squash, `main` i `dev` deixen de tenir el mateix historial i la PR següent de `dev` a `main` surt plena de conflictes.
 3. GitHub Actions posa el tag, crea la *release* i ho desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)). No cal fer res a mà.
-4. Només la primera vegada que l'esquema de la BD (JOR-02) arriba a `main`: [crear les taules](#crear-les-taules-a-producció-un-sol-cop).
 
 **El primer cop al servidor** (fet el 30/11, a `/opt/casinoplaza`). El repositori ara és públic, així que el `git clone` funciona sense credencials. Si tornés a ser privat, caldria un *token* de GitHub amb permís de només lectura.
 
@@ -209,7 +209,7 @@ Per veure els últims desplegaments: `tail /var/log/casinoplaza-desplegaments.lo
 
 ### Crear les taules a producció (un sol cop)
 
-El volum de la BD de producció es va crear el 30/11, quan encara no hi havia esquema, i està buit. Quan l'esquema arribi a `main` i GitHub Actions hagi desplegat la versió, s'esborra el volum i MySQL el torna a crear amb les taules:
+Es va fer l'01/12, amb la v0.2.0: 5 taules i cap usuari. Es deixa apuntat per si mai cal tornar-ho a fer amb la BD buida. S'esborra el volum i MySQL el torna a crear amb les taules:
 
 ```bash
 cd /opt/casinoplaza
@@ -227,11 +227,114 @@ docker compose -f docker-compose.prod.yml exec db sh -c 'mysql -uroot -p"$MYSQL_
 
 Si la primera comprovació no surt 0, **no s'esborra el volum**: vol dir que ja hi ha dades, i l'esquema s'ha d'aplicar d'una altra manera.
 
+## Servidor TURN (HUG-07)
+
+Quan dos navegadors no es poden connectar directament (el tallafocs de l'institut, les dades del mòbil…), el vídeo passa pel nostre servidor TURN. Si es poden connectar directament, no el fan servir.
+
+| | |
+|---|---|
+| Programa | coturn 4.19.2, la imatge oficial `coturn/coturn`. És el servei `coturn` del [`docker-compose.prod.yml`](../docker-compose.prod.yml) |
+| Configuració | [`deploy/coturn/turnserver.conf`](../deploy/coturn/turnserver.conf) |
+| Xarxa | `network_mode: host`: escolta directament als ports del servidor, sense mapar el rang UDP, i `ufw` s'hi aplica |
+| Autenticació | Credencials temporals calculades amb el secret `TURN_SECRET` del `.env` (*TURN REST API*). No hi ha usuaris fixos |
+| Certificat del 5349 | El de Let's Encrypt, que copia [`deploy/coturn/certificat.sh`](../deploy/coturn/certificat.sh) |
+
+| Port | Per a què |
+|---|---|
+| 3478 UDP i TCP | STUN i TURN (`stun:` i `turn:`) |
+| 5349 TCP | TURN per TLS (`turns:`), per a les xarxes que només deixen sortir connexions xifrades |
+| 49160–49200 UDP | Relays: un per usuari i per company de trucada. Com a molt 40 alhora (`total-quota`). Si no n'hi ha prou, s'amplia el rang aquí, a `turnserver.conf` i a `ufw` |
+
+Seguretat:
+
+- **Sense credencials no es pot fer servir.** Les dona el servidor Node només als usuaris amb sessió (RIC-13) i caduquen. El secret no arriba mai al navegador.
+- **No fa de pont cap a dins del servidor.** Les IP privades (la xarxa de Docker, on hi ha MySQL) i el *loopback* estan bloquejades (`denied-peer-ip`).
+- **No corre com a root**, sinó amb l'usuari `nobody` de la imatge. Per això no pot llegir `/etc/letsencrypt` i el certificat se li copia a part.
+
+### Posar-lo en marxa al servidor (un sol cop)
+
+**Abans** que la versió amb coturn arribi a `main`, el secret ha de ser al `.env`. Si no hi és, el desplegament falla amb «Falta TURN_SECRET al .env» i els contenidors que ja funcionaven continuen en marxa.
+
+```bash
+cd /opt/casinoplaza
+
+# el secret: només lletres i números, perquè coturn interpreta el $
+echo "TURN_SECRET=$(openssl rand -hex 32)" >> .env
+
+# la ip pública ha de ser a la interfície del servidor (a hetzner ho és): si no, caldria external-ip
+ip -4 addr | grep 46.62.139.77
+```
+
+**Després** que GitHub Actions hagi desplegat la versió, coturn ja funciona per UDP i TCP. Falta el certificat per al 5349:
+
+```bash
+cd /opt/casinoplaza
+
+# copia el certificat i reinicia coturn
+deploy/coturn/certificat.sh
+
+# que certbot el torni a copiar cada cop que renovi el certificat
+ln -s /opt/casinoplaza/deploy/coturn/certificat.sh /etc/letsencrypt/renewal-hooks/deploy/casinoplaza-coturn.sh
+
+# comprovar-ho: ha de sortir «Certificate file found» i escoltar al 3478 i al 5349
+docker compose -f docker-compose.prod.yml logs coturn | grep -i -E "error|certificate"
+ss -lntup | grep -E ':(3478|5349) '
+```
+
+### Provar-lo des d'una altra xarxa
+
+Es fa des d'un mòbil o un portàtil amb **dades del mòbil**, i després des de la xarxa de l'institut. Primer, unes credencials de prova al servidor (caduquen en una hora):
+
+```bash
+cd /opt/casinoplaza
+secret=$(grep '^TURN_SECRET=' .env | cut -d= -f2)
+usuari="$(( $(date +%s) + 3600 )):prova"
+echo "usuari: $usuari"
+echo "contrasenya: $(printf %s "$usuari" | openssl dgst -sha1 -hmac "$secret" -binary | base64)"
+```
+
+A la pàgina [Trickle ICE](https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/) dels exemples de WebRTC, s'afegeix el servidor amb l'usuari i la contrasenya i es prem **Gather candidates**. Ha de sortir un candidat **`relay`** amb l'adreça `46.62.139.77`. Es prova amb les tres adreces:
+
+- `turn:g2.daw.inspedralbes.cat:3478` (UDP)
+- `turn:g2.daw.inspedralbes.cat:3478?transport=tcp`
+- `turns:g2.daw.inspedralbes.cat:5349`
+
+A la videotrucada de veritat, a `chrome://webrtc-internals` es veu si la connexió fa servir un candidat `relay`.
+
+### Per a en Ricardo (RIC-13) i en Jordi (JOR-05)
+
+- Al contenidor del servidor de producció hi ha `TURN_SECRET` i `TURN_HOST` (`g2.daw.inspedralbes.cat`). En local no hi són: sense `TURN_SECRET`, l'endpoint pot tornar només STUN, i a la mateixa xarxa el vídeo funciona igual.
+- **Credencials:** usuari = `<caducitat, en segons Unix>:<nom o id de l'usuari>` i contrasenya = base64(HMAC-SHA1(`TURN_SECRET`, usuari)). Proposta de durada: **24 hores**. Si una credencial caduca a mitja trucada, coturn talla el relay en renovar-lo.
+- El *realm* és `g2.daw.inspedralbes.cat`. Amb aquest tipus de credencials no cal per calcular-les.
+- Els `iceServers` que ha de rebre el client (JOR-05):
+
+```json
+[
+  { "urls": "stun:g2.daw.inspedralbes.cat:3478" },
+  {
+    "urls": [
+      "turn:g2.daw.inspedralbes.cat:3478?transport=udp",
+      "turn:g2.daw.inspedralbes.cat:3478?transport=tcp",
+      "turns:g2.daw.inspedralbes.cat:5349?transport=tcp"
+    ],
+    "username": "1796292266:42",
+    "credential": "base64 de l'HMAC-SHA1"
+  }
+]
+```
+
+- Per provar RIC-13 contra el TURN de veritat, en Hugo pot generar unes credencials de prova amb l'ordre de l'apartat anterior.
+
+### Pla B si l'institut bloqueja l'UDP
+
+1. Primer, `turn:…:3478?transport=tcp` i `turns:…:5349`, que ja hi són. Normalment n'hi ha prou.
+2. Si l'institut només deixa sortir el 80 i el 443: TURN per TLS al **port 443**. El 443 ja és de Nginx, així que caldria un subdomini per al TURN (p. ex. `turn.g2.daw.inspedralbes.cat`) i el mòdul `stream` de Nginx amb `ssl_preread`, que reparteix el 443 segons el nom: el web cap a Nginx i el TURN cap a coturn. No està fet: només si la prova des de l'institut falla.
+
 ## Pròxims passos (sprint 2)
 
 | Història | Què |
 |---|---|
-| HUG-06 | Fet el 30/11 (v0.1.0). Falta comprovar que la càmera s'obre des d'un altre ordinador, quan hi hagi la videotrucada a `main` |
-| HUG-07 | coturn al Docker Compose, amb el certificat de Let's Encrypt per al port 5349 (les credencials temporals les fa en Ricardo, RIC-13). Comprovar que els ports del TURN arriben des de fora |
-| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema. Falta: crear les taules al servidor quan l'esquema arribi a `main`, i la còpia de seguretat de la BD |
+| HUG-06 | Fet: HTTPS des del 30/11 (v0.1.0) i la càmera provada des d'un altre ordinador el 02/12 |
+| HUG-07 | Fet: coturn a producció des del 02/12 (v0.2.1), provat amb les dades del mòbil (relay per UDP i per TLS). Vegeu [Servidor TURN](#servidor-turn-hug-07). Les credencials temporals les fa en Ricardo (RIC-13) |
+| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |

@@ -62,7 +62,7 @@ export class Multiplayer {
                     targets: c.grup,
                     x: u.x,
                     y: u.y,
-                    duration: 80,
+                    duration: 120,
                     ease: 'Linear'
                 });
             }
