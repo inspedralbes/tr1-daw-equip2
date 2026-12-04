@@ -37,6 +37,7 @@ function registrarEscuchas() {
   // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
+
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -74,6 +75,10 @@ export function desconectar() {
   socket.disconnect()
   useJugadoresStore().vaciar()
   useChatStore().vaciar()
+
+  clearTimeout(temporizadorMovimiento)
+  temporizadorMovimiento = null
+  ultimaPosicion = null
 }
 
 // Envía un evento al servidor. Usar siempre las constantes de EVENTOS.
@@ -104,7 +109,25 @@ export function enviarMensaje(canal, texto) {
   return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
 }
 
-// Envía la posición actual del jugador al servidor.
-export function enviarPosicion(x, y) {
-  emitir(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, { x, y })
+let ultimaPosicion = null
+let temporizadorMovimiento = null
+
+// Enviamos la posición del jugador .
+export function actualizarPosicion(posicion) {
+    ultimaPosicion = posicion
+
+    if (temporizadorMovimiento !== null) return
+
+    temporizadorMovimiento = setTimeout(() => {
+        if (socket.connected) {
+            emitir(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, ultimaPosicion)
+        }
+
+        temporizadorMovimiento = null
+    }, 100)
+}
+
+// Enviar l'estat de la videotrucada al servidor.
+export function actualizarEstadoLlamada(datos) {
+  emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
 }

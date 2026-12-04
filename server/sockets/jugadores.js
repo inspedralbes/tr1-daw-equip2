@@ -58,7 +58,12 @@ function configurarJugadores(io, socket) {
       estado: 'lobby',
       x: null,
       y: null,
-      zona: null
+      zona: null,
+
+      // Estat de la videotrucada (JOR-04).
+      enLlamada: false,
+      microActivo: false,
+      camaraActiva: false
     };
 
     jugadores.set(socket.id, jugador);
@@ -117,17 +122,52 @@ function configurarJugadores(io, socket) {
       jugador.x = SPAWN.x;
       jugador.y = SPAWN.y;
       jugador.zona = zonaSpawn.nombre;
+      jugador.direccio = 'avall';
+      jugador.movent = false;
     } else {
       jugador.estado = 'lobby';
       jugador.x = null;
       jugador.y = null;
       jugador.zona = null;
+
+      // Netejar l'estat de la trucada en sortir del casino.
+      jugador.enLlamada = false;
+      jugador.microActivo = false;
+      jugador.camaraActiva = false;
     }
 
     io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
 
     console.log('Estado actualizado:', jugador);
     responderEstado({ ok: true, jugador });
+  });
+
+  // Actualitzar l'estat de la videotrucada (JOR-04).
+  socket.on(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, (datos) => {
+    const jugador = jugadores.get(socket.id);
+
+    if (!jugador || !datos) return;
+
+    // Comprovar que les dades siguin booleanes.
+    if (
+      typeof datos.enLlamada !== 'boolean' ||
+      typeof datos.microActivo !== 'boolean' ||
+      typeof datos.camaraActiva !== 'boolean'
+    ) {
+      return;
+    }
+
+    // El jugador ha d'estar al casino i en una sala de vídeo.
+    jugador.enLlamada =
+      jugador.estado === 'casino' &&
+      !!socket.data.videoSala &&
+      datos.enLlamada;
+
+    jugador.microActivo = jugador.enLlamada && datos.microActivo;
+    jugador.camaraActiva = jugador.enLlamada && datos.camaraActiva;
+
+    // Informar la resta de jugadors.
+    io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
   });
 
   socket.on('disconnect', () => {

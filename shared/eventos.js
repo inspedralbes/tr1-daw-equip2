@@ -7,7 +7,8 @@ const EVENTOS = {
   ACTUALIZAR_ESTADO_JUGADOR: 'actualizarEstadoJugador',
   JUGADOR_ACTUALIZADO: 'jugadorActualizado',
   ACTUALIZAR_POSICION_JUGADOR: 'actualizarPosicionJugador',
-  POSICIONES_JUGADORES: 'posicionesJugadores'
+  POSICIONES_JUGADORES: 'posicionesJugadores',
+  ACTUALIZAR_ESTADO_LLAMADA: 'actualizarEstadoLlamada',
 };
 
 module.exports = EVENTOS;

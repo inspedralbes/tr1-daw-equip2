@@ -1,0 +1,116 @@
+import { computed, watch, onUnmounted } from 'vue'
+import { useSesionStore } from '@/stores/sesion'
+import { useJugadoresStore } from '@/stores/jugadores'
+import { useLlamadaStore } from '@/stores/llamada'
+import { useSalaVideo } from '@/composables/useSalaVideo'
+import { socket, actualizarEstadoLlamada } from '@/services/socket'
+
+export function useVideoZona() {
+  const sesion = useSesionStore()
+  const jugadores = useJugadoresStore()
+  const llamada = useLlamadaStore()
+  const video = useSalaVideo(socket)
+
+  const zonaActual = computed(() => {
+    const jugador = jugadores.buscar(sesion.id)
+
+    if (!jugador) {
+      return null
+    }
+
+    return jugador.zona
+  })
+
+  // Entrar o sortir de la trucada quan canviem de zona
+  watch(zonaActual, async (nuevaZona) => {
+    video.sortir()
+    llamada.salir()
+
+    if (nuevaZona === 'roulette' || nuevaZona === 'blackjack') {
+      llamada.unirse(nuevaZona)
+      await video.unirse(nuevaZona, sesion.nombre)
+    }
+  }, { immediate: true })
+
+  // Actualitzar els participants de la trucada
+  watch(video.remots, (participantes) => {
+    llamada.participantes = participantes.map(p => p.id)
+  }, { deep: true })
+
+  // Netejar el store quan es tanca la trucada
+  watch(video.dins, (dins) => {
+    if (!dins) {
+      llamada.salir()
+    }
+  })
+
+  // Activar o desactivar el micròfon
+  watch(() => llamada.microActivo, (activo) => {
+    if (video.local.value) {
+      video.local.value.getAudioTracks().forEach(pista => {
+        pista.enabled = activo
+      })
+    }
+  })
+
+  // Activar o desactivar la càmera
+  watch(() => llamada.camaraActiva, (activa) => {
+    if (video.local.value) {
+      video.local.value.getVideoTracks().forEach(pista => {
+        pista.enabled = activa
+      })
+    }
+  })
+
+  // Aplicar les preferències quan s'inicia la trucada
+  watch(video.local, (stream) => {
+    if (stream) {
+      stream.getAudioTracks().forEach(pista => {
+        pista.enabled = llamada.microActivo
+      })
+
+      stream.getVideoTracks().forEach(pista => {
+        pista.enabled = llamada.camaraActiva
+      })
+    }
+  })
+
+  // Informar el servidor de l'estat real de la trucada
+  function enviarEstadoLlamada() {
+    const stream = video.local.value
+    const enLlamada = video.confirmada.value
+
+    const tieneMicro = stream && stream.getAudioTracks().length > 0
+    const tieneCamara = stream && stream.getVideoTracks().length > 0
+
+    actualizarEstadoLlamada({
+      enLlamada: enLlamada,
+      microActivo: enLlamada && !!tieneMicro && llamada.microActivo,
+      camaraActiva: enLlamada && !!tieneCamara && llamada.camaraActiva,
+    })
+  }
+
+  // Enviar l'estat quan es produeix algun canvi
+  watch(
+    () => [
+      video.confirmada.value,
+      video.local.value,
+      llamada.microActivo,
+      llamada.camaraActiva,
+    ],
+    enviarEstadoLlamada,
+  )
+
+  // Netejar l'estat quan sortim del casino
+  onUnmounted(() => {
+    llamada.salir()
+
+    actualizarEstadoLlamada({
+      enLlamada: false,
+      microActivo: false,
+      camaraActiva: false,
+    })
+  })
+
+  return video
+}
