@@ -11,6 +11,8 @@ const EVENTOS = Object.freeze({
   // Chat (JAN-07 en el cliente, MIG-06 en el servidor). Iguales que en shared/eventos.js
   ENVIAR_MENSAJE: 'enviarMissatge',
   MENSAJE_CHAT: 'missatgeXat',
+  // Escurabutxaques (RIC-07 en el cliente, MIG-08 en el servidor). Igual que en shared/eventos.js
+  TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
 })
 
 export default EVENTOS

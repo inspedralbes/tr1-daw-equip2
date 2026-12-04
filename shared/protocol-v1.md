@@ -373,6 +373,78 @@ Payload:
 - `zona`: la zona de l'autor si el canal és `mesa`, o `null` si és `general`.
 - `hora`: el moment en què el servidor l'ha rebut, en mil·lisegons (`Date.now()`).
 
+### 3.10. tirarEscurabutxaques
+
+**Direcció:** Client → Servidor
+
+Fa una tirada a una escurabutxaques (MIG-08). **El resultat el decideix el servidor**, perquè ningú pugui fer trampes canviant el codi del navegador. El client (RIC-07) només fa l'animació dels rodets i s'atura en el resultat que rep.
+
+Payload:
+
+```json
+{
+  "maquina": "slot_01",
+  "aposta": 10
+}
+```
+
+- `maquina`: el nom de la màquina al mapa (`slot_01` a `slot_10`, capa `interactives`).
+- `aposta`: les fitxes que s'hi juguen, un nombre enter de l'1 al 100.
+
+El servidor comprova, per aquest ordre:
+
+- El jugador ha d'estar dins del casino.
+- La màquina ha d'existir.
+- El jugador ha de ser a la zona de les màquines (`slots`). No n'hi ha prou que el client ho digui.
+- L'aposta ha de ser un nombre enter de l'1 al 100.
+- No es pot tirar de nou fins que han passat 2 segons des de l'última tirada, el temps de l'animació dels rodets.
+- El jugador ha de tenir prou fitxes.
+
+Després resta l'aposta, genera els tres rodets a l'atzar (amb `crypto.randomInt`) i suma el premi:
+
+| Resultat | Premi |
+|---|---|
+| Tres 7️⃣ | L'aposta × 50 |
+| Tres ⭐ | L'aposta × 20 |
+| Tres 🔔 | L'aposta × 15 |
+| Tres 🍇 | L'aposta × 10 |
+| Tres 🍋 | L'aposta × 8 |
+| Tres 🍒 | L'aposta × 5 |
+| Dos d'iguals | Es recupera l'aposta |
+| Cap d'igual | Es perd l'aposta |
+
+De mitjana, la màquina torna el 91,7 % del que s'hi aposta.
+
+**Saldo:** de moment, cada jugador comença amb 1000 fitxes i el saldo es guarda en memòria al servidor (`server/sockets/saldo.js`). Es perd en desconnectar-se. Quan hi hagi l'autenticació (MIG-07), es llegirà i es desarà a `usuaris.saldo`, i cada tirada es guardarà a les taules `partides` i `apostes`.
+
+**Resposta del servidor (ACK):**
+
+Tirada feta:
+
+```json
+{
+  "ok": true,
+  "rodets": ["🍒", "🍒", "🍋"],
+  "premi": 10,
+  "saldo": 1000
+}
+```
+
+- `rodets`: els tres símbols on s'han d'aturar els rodets.
+- `premi`: les fitxes guanyades (0 si es perd).
+- `saldo`: el saldo nou del jugador. El client l'ha de mostrar en lloc del que tenia.
+
+Tirada rebutjada:
+
+```json
+{
+  "ok": false,
+  "error": "La màquina encara gira."
+}
+```
+
+Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no vàlida.`, `Has de ser a prop d'una màquina.`, `L'aposta ha de ser un nombre enter entre 1 i 100.`, `La màquina encara gira.` i `No tens prou fitxes.`
+
 ## 4. Flux de connexió i registre
 
 1. El client estableix una connexió amb el servidor Socket.IO.
@@ -407,9 +479,10 @@ Payload:
 - Les posicions dels jugadors es difonen en lots cada 100 ms.
 - Només es processen els moviments dels jugadors que es troben dins del casino.
 - Només poden fer servir el xat els jugadors que es troben dins del casino.
+- Els resultats dels jocs (de moment, l'escurabutxaques) els decideix sempre el servidor.
 
 ## 7. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 
-Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real i el xat general i de taula.
+Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real, el xat general i de taula, i l'escurabutxaques.
