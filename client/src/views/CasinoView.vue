@@ -9,6 +9,7 @@ import ContadorFichas from '@/components/casino/ContadorFichas.vue'
 import { actualizarEstado } from '@/services/socket'
 import { useVideoZona } from '@/composables/useVideoZona'
 import PanelVideo from '@/components/casino/PanelVideo.vue'
+import PanelChat from '@/components/casino/PanelChat.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
@@ -79,7 +80,11 @@ onUnmounted(() => {
     </p>
     </div>
 
-    <PanelPresencia class="casino__panel" />
+    <!-- Columna derecha: quién hay y el chat (JAN-07) -->
+    <div class="casino__lateral">
+      <PanelPresencia class="casino__panel" />
+      <PanelChat />
+    </div>
   </div>
   </div>
 </template>
@@ -143,8 +148,14 @@ onUnmounted(() => {
   height: auto;
 }
 
+.casino__lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .casino__panel {
-  max-height: 80vh;
+  max-height: 40vh;
   overflow-y: auto;
 }
 </style>
