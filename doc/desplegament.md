@@ -29,7 +29,7 @@ Al servidor no hi ha entorn de proves: només s'hi desplega `main`. El camí és
 | Accés SSH | Fet |
 | Docker i Docker Compose v2 | Fet |
 | Ports **80 i 443 TCP** | Oberts (comprovat el 30/11) |
-| Ports del TURN: **3478 TCP/UDP**, **5349 TCP** i **UDP 49160–49200** | Oberts al tallafocs. Es comproven des de fora amb la [prova del TURN](#provar-lo-des-duna-altra-xarxa) |
+| Ports del TURN: **3478 TCP/UDP**, **5349 TCP** i **UDP 49160–49200** | Oberts i comprovats des de fora el 02/12, amb la [prova del TURN](#provar-lo-des-duna-altra-xarxa) |
 | Domini que apunti al servidor | Fet |
 
 ## HTTPS
@@ -335,6 +335,6 @@ A la videotrucada de veritat, a `chrome://webrtc-internals` es veu si la connexi
 | Història | Què |
 |---|---|
 | HUG-06 | Fet: HTTPS des del 30/11 (v0.1.0) i la càmera provada des d'un altre ordinador el 02/12 |
-| HUG-07 | coturn preparat ([Servidor TURN](#servidor-turn-hug-07)). Falta posar-lo en marxa al servidor i la prova des d'una altra xarxa. Les credencials temporals les fa en Ricardo (RIC-13) |
+| HUG-07 | Fet: coturn a producció des del 02/12 (v0.2.1), provat amb les dades del mòbil (relay per UDP i per TLS). Vegeu [Servidor TURN](#servidor-turn-hug-07). Les credencials temporals les fa en Ricardo (RIC-13) |
 | HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
 | HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |

@@ -1,15 +1,17 @@
-// Nombres de los eventos utilizados para la comunicación
-// entre el frontend y el backend.
-
+// Nombres de los eventos compartidos entre cliente y servidor.
 const EVENTOS = {
-    REGISTRAR_JUGADOR: 'registrarJugador',
-    JUGADOR_CONECTADO: 'jugadorConectado',
-    LISTA_JUGADORES: 'listaJugadores',
-    JUGADOR_DESCONECTADO: 'jugadorDesconectado'
+  REGISTRAR_JUGADOR: 'registrarJugador',
+  JUGADOR_CONECTADO: 'jugadorConectado',
+  LISTA_JUGADORES: 'listaJugadores',
+  JUGADOR_DESCONECTADO: 'jugadorDesconectado',
+  ACTUALIZAR_ESTADO_JUGADOR: 'actualizarEstadoJugador',
+  JUGADOR_ACTUALIZADO: 'jugadorActualizado',
+  ACTUALIZAR_POSICION_JUGADOR: 'actualizarPosicionJugador',
+  POSICIONES_JUGADORES: 'posicionesJugadores',
+  ACTUALIZAR_ESTADO_LLAMADA: 'actualizarEstadoLlamada',
+  // Xat (MIG-06 al servidor, JAN-07 al client).
+  ENVIAR_MENSAJE: 'enviarMissatge',
+  MENSAJE_CHAT: 'missatgeXat',
 };
 
-// Exportamos las constantes para que otros archivos
-// puedan utilizarlas.
 module.exports = EVENTOS;
-
-//Importar evento desde VUE -- import EVENTOS from './shared/eventos.js';
