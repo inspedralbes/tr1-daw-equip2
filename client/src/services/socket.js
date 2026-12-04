@@ -114,3 +114,8 @@ export function actualizarPosicion(posicion) {
         temporizadorMovimiento = null
     }, 100)
 }
+
+// Enviar l'estat de la videotrucada al servidor.
+export function actualizarEstadoLlamada(datos) {
+  emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
+}

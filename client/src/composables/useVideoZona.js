@@ -3,7 +3,7 @@ import { useSesionStore } from '@/stores/sesion'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useLlamadaStore } from '@/stores/llamada'
 import { useSalaVideo } from '@/composables/useSalaVideo'
-import { socket } from '@/services/socket'
+import { socket, actualizarEstadoLlamada } from '@/services/socket'
 
 export function useVideoZona() {
   const sesion = useSesionStore()
@@ -44,8 +44,72 @@ export function useVideoZona() {
     }
   })
 
+  // Activar o desactivar el micròfon
+  watch(() => llamada.microActivo, (activo) => {
+    if (video.local.value) {
+      video.local.value.getAudioTracks().forEach(pista => {
+        pista.enabled = activo
+      })
+    }
+  })
+
+  // Activar o desactivar la càmera
+  watch(() => llamada.camaraActiva, (activa) => {
+    if (video.local.value) {
+      video.local.value.getVideoTracks().forEach(pista => {
+        pista.enabled = activa
+      })
+    }
+  })
+
+  // Aplicar les preferències quan s'inicia la trucada
+  watch(video.local, (stream) => {
+    if (stream) {
+      stream.getAudioTracks().forEach(pista => {
+        pista.enabled = llamada.microActivo
+      })
+
+      stream.getVideoTracks().forEach(pista => {
+        pista.enabled = llamada.camaraActiva
+      })
+    }
+  })
+
+  // Informar el servidor de l'estat real de la trucada
+  function enviarEstadoLlamada() {
+    const stream = video.local.value
+    const enLlamada = video.confirmada.value
+
+    const tieneMicro = stream && stream.getAudioTracks().length > 0
+    const tieneCamara = stream && stream.getVideoTracks().length > 0
+
+    actualizarEstadoLlamada({
+      enLlamada: enLlamada,
+      microActivo: enLlamada && !!tieneMicro && llamada.microActivo,
+      camaraActiva: enLlamada && !!tieneCamara && llamada.camaraActiva,
+    })
+  }
+
+  // Enviar l'estat quan es produeix algun canvi
+  watch(
+    () => [
+      video.confirmada.value,
+      video.local.value,
+      llamada.microActivo,
+      llamada.camaraActiva,
+    ],
+    enviarEstadoLlamada,
+  )
+
+  // Netejar l'estat quan sortim del casino
   onUnmounted(() => {
     llamada.salir()
+
+    actualizarEstadoLlamada({
+      enLlamada: false,
+      microActivo: false,
+      camaraActiva: false,
+    })
   })
 
   return video

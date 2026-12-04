@@ -8,10 +8,11 @@ import ContadorFichas from '@/components/casino/ContadorFichas.vue'
 // import { iniciarSimulacion } from '@/services/simulacionZonas' // ⚠️ PROVISIONAL hasta MIG-05
 import { actualizarEstado } from '@/services/socket'
 import { useVideoZona } from '@/composables/useVideoZona'
+import PanelVideo from '@/components/casino/PanelVideo.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
-useVideoZona()
+const { local, remots, dins, error, sortir } = useVideoZona()
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
@@ -59,12 +60,27 @@ onUnmounted(() => {
       {{ errorSalida }}
     </p>
 
-    <div class="casino__cos">
-      <div class="casino__game" aria-label="Espai del casino">
-        <PhaserCanvas />
-      </div>
-      <PanelPresencia class="casino__panel" />
+ <div class="casino__cos">
+  <div>
+    <div class="casino__game" aria-label="Espai del casino">
+      <PhaserCanvas />
     </div>
+
+    <PanelVideo
+      v-if="dins"
+      :local="local"
+      :remots="remots"
+      class="casino__video"
+      @sortir="sortir"
+    />
+
+    <p v-if="error" role="alert">
+      {{ error }}
+    </p>
+    </div>
+
+    <PanelPresencia class="casino__panel" />
+  </div>
   </div>
 </template>
 
@@ -72,6 +88,10 @@ onUnmounted(() => {
 .casino {
   max-width: 1280px;
   margin: 0 auto;
+}
+
+.casino__video {
+  margin-top: var(--space-4);
 }
 
 .casino__toolbar {

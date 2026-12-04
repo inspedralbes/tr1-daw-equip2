@@ -32,6 +32,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
   const local = ref(null) // el nostre stream (null si no tenim càmera ni micro)
   const remots = ref([]) // [{ id, nom, stream, estat }]
   const dins = ref(false)
+  const confirmada = ref(false)
   const error = ref('')
 
   // Estat intern que Vue no ha de vigilar: id -> { pc, candidatsPendents, remotaFeta }
@@ -137,6 +138,7 @@ async function obrirMitjans(intent) {
 
   // Som el nouvingut: truquem a tots els qui ja hi eren.
   async function alRebrePeers({ peers }) {
+    confirmada.value = true
     for (const { id, nom } of peers) {
       try {
         const { pc } = crearConnexio(id, nom, true)
@@ -241,9 +243,12 @@ function sortir() {
   for (const id of connexions.keys()) tancarConnexio(id)
   aturarMitjans()
   dins.value = false
+  confirmada.value = false
 }
 
   onUnmounted(sortir)
 
-  return { local, remots, dins, error, unirse, sortir }
+return {
+  local, remots, dins, confirmada, error, unirse, sortir
+}
 }
