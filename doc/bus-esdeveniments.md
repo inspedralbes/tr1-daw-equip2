@@ -18,6 +18,7 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 |---|---|---|
 | `preparat` | Phaser → Vue | Cap |
 | `perfil:local` | Vue → Phaser | `nom` i `color` |
+| `teclat:bloquejar` | Vue → Phaser | `true` mentre s'escriu al xat (JAN-07), `false` en acabar. L'escena desactiva el teclat i deixa de capturar W, A, S, D, les fletxes i l'espai |
 
 ## Aplicació al casino
 

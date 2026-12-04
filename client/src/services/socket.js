@@ -6,6 +6,7 @@ import { io } from 'socket.io-client'
 import EVENTOS from './eventos'
 import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
+import { useChatStore } from '@/stores/chat'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
 export const socket = io(URL_SERVIDOR, { autoConnect: false })
@@ -32,6 +33,10 @@ function registrarEscuchas() {
   socket.on(EVENTOS.POSICIONES_JUGADORES, (posiciones) => {
     jugadores.actualizarPosiciones(posiciones)
   })
+
+  // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
+  const chat = useChatStore()
+  socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -64,10 +69,11 @@ export function conectar(token = null) {
   })
 }
 
-// Cierra la conexión y vacía la lista de jugadores.
+// Cierra la conexión y vacía la lista de jugadores y el chat.
 export function desconectar() {
   socket.disconnect()
   useJugadoresStore().vaciar()
+  useChatStore().vaciar()
 }
 
 // Envía un evento al servidor. Usar siempre las constantes de EVENTOS.
@@ -90,6 +96,12 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
 // Solicita al servidor cambiar el estado del jugador y espera su confirmación.
 export function actualizarEstado(estado) {
   return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
+}
+
+// Envía un mensaje al chat y espera la confirmación del servidor (JAN-07).
+// canal: 'general' (todo el casino) o 'mesa' (los de mi zona). La zona la decide el servidor.
+export function enviarMensaje(canal, texto) {
+  return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
 }
 
 // Envía la posición actual del jugador al servidor.

@@ -6,7 +6,10 @@ const EVENTOS = Object.freeze({
   ACTUALIZAR_ESTADO_JUGADOR: 'actualizarEstadoJugador',
   JUGADOR_ACTUALIZADO: 'jugadorActualizado',
   ACTUALIZAR_POSICION_JUGADOR: 'actualizarPosicionJugador',
-  POSICIONES_JUGADORES: 'posicionesJugadores'
+  POSICIONES_JUGADORES: 'posicionesJugadores',
+  // Chat (JAN-07). ⚠️ Nombres PROPUESTOS a Miguel para MIG-06: confirmar con shared/eventos.js
+  ENVIAR_MENSAJE: 'enviarMissatge',
+  MENSAJE_CHAT: 'missatgeXat',
 })
 
 export default EVENTOS
