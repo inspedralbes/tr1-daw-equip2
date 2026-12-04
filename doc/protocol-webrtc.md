@@ -66,8 +66,6 @@ Amb una sola webcam a Windows, la segona finestra no la podrà obrir. Per provar
 
 ## Pendent (històries següents)
 
-- **JOR-03:** `webrtc:join` es farà a partir dels esdeveniments de zona de MIG-05, no d'un botó.
-- **JOR-04:** botons de micro i càmera, i enviament de l'estat al servidor.
 - **JOR-05:** `iceServers` amb TURN i credencials temporals (`useSalaVideo(socket, { iceServers })` ja els accepta).
 - **MIG-02:** moure els noms d'aquests esdeveniments a `shared/eventos.js`.
 - Reconnexió si cau el socket (JOR-10): ara, si el servidor es reinicia, cal tornar a entrar.
@@ -94,3 +92,39 @@ Nou codi d'error de `webrtc:error`:
 - Canvi de taula.
 - Desconnexió d'un jugador.
 - Canvis ràpids de zona.
+
+JOR-04 — Panell de videotrucada i controls
+
+S'ha integrat un panell de videotrucada a la pantalla del casino reutilitzant el component VideoTile.vue.
+
+Funcionalitats
+
+Graella de vídeos dels participants de la taula.
+
+Activació i desactivació del micròfon.
+
+Activació i desactivació de la càmera.
+
+Sortida manual de la videotrucada.
+
+Aplicació de les preferències seleccionades a la pantalla d'entrada.
+
+Indicadors de disponibilitat i estat de la càmera i el micròfon.
+
+Nou esdeveniment
+
+Client → servidor: actualizarEstadoLlamada
+
+Payload:
+
+enLlamada: boolean
+
+microActivo: boolean
+
+camaraActiva: boolean
+
+El servidor valida les dades, comprova que el jugador pertanyi a una sala de vídeo i distribueix l'estat mitjançant l'esdeveniment jugadorActualizado.
+
+Aquestes propietats es podran utilitzar a RIC-06 per mostrar l'estat dels altres jugadors.
+
+En sortir de la trucada, els tres valors es restableixen a false.

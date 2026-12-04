@@ -7,6 +7,7 @@
 // Esdeveniments (documentats a doc/protocol-webrtc.md):
 //   client -> servidor   webrtc:join, webrtc:leave, webrtc:offer, webrtc:answer, webrtc:ice
 //   servidor -> client   webrtc:peers, webrtc:peer-left, webrtc:offer, webrtc:answer, webrtc:ice, webrtc:error
+const EVENTOS = require('./shared/eventos');
 const { jugadores } = require('./server/sockets/jugadores');
 // TODO (MIG-02): quan existeixi shared/eventos.js, moure aquests noms allà.
 const EVENTS = {
@@ -27,14 +28,25 @@ const nomDeSala = (sala) => `video:${sala}`;
 
 function registrarSenyalitzacio(io, socket) {
   // Treu el socket de la seva sala de vídeo i avisa la resta.
-  function sortirDeLaSala() {
-    const sala = socket.data.videoSala;
-    if (!sala) return;
-    socket.leave(nomDeSala(sala));
-    socket.data.videoSala = null;
-    socket.to(nomDeSala(sala)).emit(EVENTS.PEER_LEFT, { id: socket.id });
-  }
+ function sortirDeLaSala() {
+  const sala = socket.data.videoSala;
+  if (!sala) return;
 
+  socket.leave(nomDeSala(sala));
+  socket.data.videoSala = null;
+  socket.to(nomDeSala(sala)).emit(EVENTS.PEER_LEFT, { id: socket.id });
+
+  // Netejar l'estat de la videotrucada (JOR-04).
+  const jugador = jugadores.get(socket.id);
+
+  if (jugador) {
+    jugador.enLlamada = false;
+    jugador.microActivo = false;
+    jugador.camaraActiva = false;
+
+    io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
+  }
+}
   // Reenvia un senyal a un altre usuari només si tots dos són a la mateixa sala.
   function reenviar(esdeveniment, payload, dadesExtra) {
     const sala = socket.data.videoSala;
