@@ -6,6 +6,8 @@ const registrarSenyalitzacio = require('../../senyalitzacio-webrtc');
 const { configurarMovimiento } = require('./movimiento');
 // Xat general i de taula (MIG-06).
 const { configurarChat } = require('./chat');
+// Escurabutxaques: el resultat el decideix el servidor (MIG-08).
+const { configurarEscurabutxaques } = require('./escurabutxaques');
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
@@ -22,6 +24,7 @@ function configurarSockets(io) {
         configurarJugadores(io, socket);
         registrarSenyalitzacio(io, socket);
         configurarChat(io, socket);
+        configurarEscurabutxaques(io, socket);
     });
 }
 
