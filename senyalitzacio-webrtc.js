@@ -7,7 +7,7 @@
 // Esdeveniments (documentats a doc/protocol-webrtc.md):
 //   client -> servidor   webrtc:join, webrtc:leave, webrtc:offer, webrtc:answer, webrtc:ice
 //   servidor -> client   webrtc:peers, webrtc:peer-left, webrtc:offer, webrtc:answer, webrtc:ice, webrtc:error
-
+const { jugadores } = require('./server/sockets/jugadores');
 // TODO (MIG-02): quan existeixi shared/eventos.js, moure aquests noms allà.
 const EVENTS = {
   JOIN: 'webrtc:join',
@@ -54,7 +54,15 @@ function registrarSenyalitzacio(io, socket) {
       socket.emit(EVENTS.ERROR, { codi: 'DADES_INVALIDES' });
       return;
     }
+    // Comprovem que el jugador estigui a la zona de la taula.
+    if (sala === 'roulette' || sala === 'blackjack') {
+      const jugador = jugadores.get(socket.id);
 
+      if (!jugador || jugador.estado !== 'casino' || jugador.zona !== sala) {
+        socket.emit(EVENTS.ERROR, { codi: 'ZONA_INVALIDA' });
+        return;
+      }
+    }
     // Si ja era en una altra sala, en surt primer.
     if (socket.data.videoSala) sortirDeLaSala();
 

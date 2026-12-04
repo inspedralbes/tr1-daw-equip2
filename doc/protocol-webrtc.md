@@ -71,3 +71,26 @@ Amb una sola webcam a Windows, la segona finestra no la podrà obrir. Per provar
 - **JOR-05:** `iceServers` amb TURN i credencials temporals (`useSalaVideo(socket, { iceServers })` ja els accepta).
 - **MIG-02:** moure els noms d'aquests esdeveniments a `shared/eventos.js`.
 - Reconnexió si cau el socket (JOR-10): ara, si el servidor es reinicia, cal tornar a entrar.
+
+## JOR-03 — Videotrucada automàtica per zones
+
+Quan un jugador entra a la zona de ruleta (`roulette`) o blackjack (`blackjack`), s'uneix automàticament a la videotrucada de la taula.
+
+- En sortir de la zona, es tanca la trucada i s'alliberen la càmera i el micròfon.
+- En canviar de taula, es tanca la trucada anterior i s'inicia la nova.
+- Els participants s'actualitzen al store `llamada`.
+- El servidor comprova que el jugador estigui a la zona de la taula abans de permetre l'entrada.
+- S'evita que una petició de permisos pendent iniciï una trucada d'una zona anterior.
+
+Nou codi d'error de `webrtc:error`:
+
+- `ZONA_INVALIDA`: el jugador no està a la zona de la taula sol·licitada.
+
+### Proves realitzades
+
+- Entrada i sortida automàtica de les trucades.
+- Connexió amb tres usuaris.
+- Actualització dels participants.
+- Canvi de taula.
+- Desconnexió d'un jugador.
+- Canvis ràpids de zona.
