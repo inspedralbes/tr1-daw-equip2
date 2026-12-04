@@ -9,6 +9,9 @@ const EVENTOS = {
   ACTUALIZAR_POSICION_JUGADOR: 'actualizarPosicionJugador',
   POSICIONES_JUGADORES: 'posicionesJugadores',
   ACTUALIZAR_ESTADO_LLAMADA: 'actualizarEstadoLlamada',
+  // Xat (MIG-06 al servidor, JAN-07 al client).
+  ENVIAR_MENSAJE: 'enviarMissatge',
+  MENSAJE_CHAT: 'missatgeXat',
 };
 
 module.exports = EVENTOS;

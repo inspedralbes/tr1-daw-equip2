@@ -4,6 +4,8 @@ const registrarSenyalitzacio = require('../../senyalitzacio-webrtc');
 
 // Importamos la configuración del movimiento de jugadores.
 const { configurarMovimiento } = require('./movimiento');
+// Xat general i de taula (MIG-06).
+const { configurarChat } = require('./chat');
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
@@ -19,6 +21,7 @@ function configurarSockets(io) {
         // Delegamos la gestión del jugador a su propio módulo.
         configurarJugadores(io, socket);
         registrarSenyalitzacio(io, socket);
+        configurarChat(io, socket);
     });
 }
 
