@@ -58,8 +58,11 @@ function obrirMaquina(nom) {
 
 // Tanquem la finestra de la màquina
 function tancarMaquina() {
+    if (girant.value) return;
+
     maquinaActiva.value = null;
     eventBus.emit('controls:bloquejar', false);
+    
 }
 
 // Iniciem la tirada de la màquina
@@ -130,17 +133,18 @@ onUnmounted(() => {
 
   <div v-if="maquinaActiva" class="modal-overlay">
     <div class="modal-contingut">
-      <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
+        <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
         
-      <div class="rodets">
-        <div v-for="(simbol, index) in rodets" :key="index" class="rodet">
-            {{ simbol }}
-        </div>
-    </div> 
-     
+        <div class="rodets">
+            <div v-for="(simbol, index) in rodets" :key="index" class="rodet">
+                {{ simbol }}
+            </div>
+        </div> 
     
-      <button @click="tirar" :disabled="girant">Tirar</button>    </div>
-  </div>
+        <button @click="tirar" :disabled="girant">Tirar</button>
+        <button @click="tancarMaquina">Tancar</button>
+    </div>
+  </div> 
 </template>
 <style scoped>
 .modal-overlay {
