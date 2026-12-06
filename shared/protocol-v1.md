@@ -465,7 +465,36 @@ Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no và
 4. Si estava registrat, l'elimina de la llista de jugadors connectats.
 5. El servidor emet `jugadorDesconectado` a la resta de jugadors registrats.
 
-## 6. Consideracions generals
+## 6. Zones, ocupació i proximitat al bar (MIG-05)
+
+El servidor carrega les zones i les seves capacitats directament de la capa
+`zones` del mapa de Tiled (`client/public/assets/maps/casino.json`).
+
+Quan un jugador canvia de zona, el servidor emet:
+
+- `jugadorEntraZona`: informa que un jugador entra en una zona. Inclou
+  les dades públiques del jugador i el nom de la zona.
+- `jugadorSaleZona`: informa que un jugador surt d'una zona. Inclou
+  l'identificador, el nom del jugador i la zona que abandona.
+- `ocupacionZonaActualizada`: informa de la llista de jugadors presents,
+  l'ocupació actual i la capacitat màxima de la zona.
+
+El servidor comprova la capacitat abans de permetre l'entrada. Si la zona
+és plena, rebutja el moviment mitjançant l'ACK amb `ok: false`.
+
+**Proximitat al bar:**
+
+El servidor calcula la distància entre el jugador i el rectangle del bar.
+Es considera que un jugador és a prop quan es troba a 100 píxels o menys.
+
+- `jugadorCercaBar`: s'emet quan el jugador entra al radi de proximitat.
+  Inclou l'identificador, el nom i la distància.
+- `jugadorSaleCercaBar`: s'emet quan el jugador surt del radi de proximitat.
+  Inclou l'identificador, el nom i la distància.
+
+Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
+
+## 7. Consideracions generals
 
 - El servidor és l'autoritat sobre la informació dels jugadors connectats.
 - Els identificadors dels jugadors sempre els genera el servidor.
@@ -481,7 +510,7 @@ Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no và
 - Només poden fer servir el xat els jugadors que es troben dins del casino.
 - Els resultats dels jocs (de moment, l'escurabutxaques) els decideix sempre el servidor.
 
-## 7. Versionat
+## 8. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 

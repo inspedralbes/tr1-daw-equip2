@@ -1,55 +1,51 @@
-// Eventos compartidos entre cliente y servidor.
 const EVENTOS = require('../../shared/eventos');
 
-// Obtenemos los jugadores registrados.
-const { jugadores } = require('./jugadores');
+const {
+  jugadores,
+  puedeEntrarZona,
+  notificarCambioZona
+} = require('./jugadores');
 
-// Funciones relacionadas con las zonas y posiciones del mapa.
-const { obtenerZona, posicionValida } = require('../../shared/zonas');
+const {
+  ZONAS,
+  obtenerZona,
+  posicionValida
+} = require('../../shared/zonas');
 
-// Intervalo entre las difusiones de posiciones (100 ms).
 const INTERVALO_MOVIMIENTO = 100;
-
-// Velocidad máxima permitida para los jugadores (px/s).
 const VELOCIDAD_MAXIMA = 160;
-
-// Margen adicional para compensar pequeñas diferencias de tiempo.
 const MARGEN_MOVIMIENTO = 40;
 
-// Posiciones pendientes de enviar a los demás jugadores.
+// Distancia máxima para considerar que alguien está cerca del bar.
+const DISTANCIA_BAR = 100;
+
 const posicionesPendientes = new Map();
-
-// Último momento en el que se actualizó cada jugador.
 const ultimasActualizaciones = new Map();
+const jugadoresCercaBar = new Map();
 
-
+// Obtenemos las dimensiones del bar desde las zonas del mapa.
+const zonaBar = ZONAS.find(zona => zona.nombre === 'bar');
 
 function validarMovimiento(jugador, datos, ahora) {
-
-  // Comprobamos que el jugador esté registrado y dentro del casino.
   if (!jugador || jugador.estado !== 'casino') {
     return 'El jugador no está dentro del casino.';
   }
 
-  // Comprobamos que las coordenadas sean válidas.
   if (!datos || !posicionValida(datos.x, datos.y)) {
     return 'Posición no válida.';
   }
 
-  // Calculamos el tiempo transcurrido desde el último movimiento.
   const ultimaActualizacion =
     ultimasActualizaciones.get(jugador.id) || ahora;
 
   const tiempoTranscurrido =
     (ahora - ultimaActualizacion) / 1000;
 
-  // Calculamos la distancia entre la posición anterior y la nueva.
   const distancia = Math.hypot(
     datos.x - jugador.x,
     datos.y - jugador.y
   );
 
-  // Distancia máxima permitida según el tiempo transcurrido.
   const distanciaMaxima =
     VELOCIDAD_MAXIMA * tiempoTranscurrido + MARGEN_MOVIMIENTO;
 
@@ -57,63 +53,124 @@ function validarMovimiento(jugador, datos, ahora) {
     return 'Movimiento demasiado rápido.';
   }
 
-  // Si no hay errores, el movimiento es válido.
   return null;
 }
 
-function actualizarPosicion(jugador, datos, ahora) {
+// Calcula la distancia desde el jugador hasta el rectángulo del bar.
+function calcularDistanciaBar(x, y) {
+  const puntoX = Math.max(
+    zonaBar.x,
+    Math.min(x, zonaBar.x + zonaBar.ancho)
+  );
 
-  // Actualizamos las coordenadas del jugador y el movimiento del jugador.
+  const puntoY = Math.max(
+    zonaBar.y,
+    Math.min(y, zonaBar.y + zonaBar.alto)
+  );
+
+  return Math.hypot(x - puntoX, y - puntoY);
+}
+
+// Comprueba si el jugador se acerca o se aleja del bar.
+function actualizarProximidadBar(io, jugador) {
+  const distancia = calcularDistanciaBar(jugador.x, jugador.y);
+  const estaCerca = distancia <= DISTANCIA_BAR;
+  const estabaCerca = jugadoresCercaBar.get(jugador.id) || false;
+
+  if (estaCerca && !estabaCerca) {
+    jugadoresCercaBar.set(jugador.id, true);
+
+    console.log(`[MIG-05] ${jugador.nombre} está cerca del bar.`);
+
+    io.emit(EVENTOS.JUGADOR_CERCA_BAR, {
+      jugador: jugador.id,
+      nombre: jugador.nombre,
+      distancia
+    });
+  }
+
+  if (!estaCerca && estabaCerca) {
+    jugadoresCercaBar.set(jugador.id, false);
+
+    console.log(`[MIG-05] ${jugador.nombre} se ha alejado del bar.`);
+
+    io.emit(EVENTOS.JUGADOR_SALE_CERCA_BAR, {
+      jugador: jugador.id,
+      nombre: jugador.nombre,
+      distancia
+    });
+  }
+}
+
+// Limpia la proximidad cuando el jugador abandona el casino.
+
+function limpiarProximidadBar(io, jugador) {
+  if (jugadoresCercaBar.get(jugador.id)) {
+
+    io.emit(EVENTOS.JUGADOR_SALE_CERCA_BAR, {
+      jugador: jugador.id,
+      nombre: jugador.nombre,
+      distancia: null
+    });
+  }
+
+  jugadoresCercaBar.delete(jugador.id);
+}
+
+function actualizarPosicion(jugador, datos, ahora, io) {
+  const zonaAnterior = jugador.zona;
+  const zonaNueva = obtenerZona(datos.x, datos.y);
+
   jugador.x = datos.x;
   jugador.y = datos.y;
-
   jugador.direccio = datos.direccio;
   jugador.movent = datos.movent;
+  jugador.zona = zonaNueva ? zonaNueva.nombre : null;
 
-  // Averiguamos en qué zona del casino se encuentra.
-  const zona = obtenerZona(jugador.x, jugador.y);
-  jugador.zona = zona ? zona.nombre : null;
+  notificarCambioZona(
+    io,
+    jugador,
+    zonaAnterior,
+    jugador.zona
+  );
 
-  // Guardamos la última posición para la siguiente difusión.
+  // Comprobamos la proximidad al bar después de actualizar la posición.
+  actualizarProximidadBar(io, jugador);
+
   posicionesPendientes.set(jugador.id, {
     id: jugador.id,
     x: jugador.x,
     y: jugador.y,
-    zona: jugador.zona
+    zona: jugador.zona,
+    direccio: jugador.direccio,
+    movent: jugador.movent
   });
 
-  // Registramos el momento de esta actualización.
   ultimasActualizaciones.set(jugador.id, ahora);
-
-  // Guardamos la última posición para la siguiente difusión.
-  posicionesPendientes.set(jugador.id, {
-      id: jugador.id,
-      x: jugador.x,
-      y: jugador.y,
-      zona: jugador.zona,
-      direccio: jugador.direccio,
-      movent: jugador.movent
-  });
-} 
+}
 
 function configurarMovimiento(io) {
+  if (!zonaBar) {
+    throw new Error('No existe la zona bar en el mapa.');
+  }
 
-  // Escuchamos las nuevas conexiones.
   io.on('connection', (socket) => {
-
-    // Netegem les dades de moviment quan el jugador surt del casino.
+    // Limpiamos los datos al salir al lobby.
     socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos) => {
-        if (datos && datos.estado === 'lobby') {
-            posicionesPendientes.delete(socket.id);
-            ultimasActualizaciones.delete(socket.id);
+      if (datos && datos.estado === 'lobby') {
+        const jugador = jugadores.get(socket.id);
+
+        if (jugador) {
+          limpiarProximidadBar(io, jugador);
         }
+
+        posicionesPendientes.delete(socket.id);
+        ultimasActualizaciones.delete(socket.id);
+      }
     });
 
     // Recibimos las coordenadas enviadas por el jugador.
     socket.on(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, (datos, responder) => {
-
-      
-      // Comprobamos si el cliente ha enviado una función para recibir la respuesta.
       if (typeof responder !== 'function') {
         responder = () => {};
       }
@@ -121,8 +178,8 @@ function configurarMovimiento(io) {
       const jugador = jugadores.get(socket.id);
       const ahora = Date.now();
 
-      // Comprobamos si el movimiento es válido.
       const error = validarMovimiento(jugador, datos, ahora);
+
       if (error) {
         return responder({
           ok: false,
@@ -130,37 +187,50 @@ function configurarMovimiento(io) {
         });
       }
 
-      // Actualizamos la posición del jugador.
-      actualizarPosicion(jugador, datos, ahora);
+      const zonaDestino = obtenerZona(datos.x, datos.y);
+
+      if (
+        zonaDestino &&
+        zonaDestino.nombre !== jugador.zona &&
+        !puedeEntrarZona(zonaDestino.nombre, jugador.id)
+      ) {
+        return responder({
+          ok: false,
+          error: `La zona ${zonaDestino.nomSala} está llena.`
+        });
+      }
+
+      actualizarPosicion(jugador, datos, ahora, io);
 
       responder({ ok: true });
     });
 
     // Limpiamos los datos temporales al desconectarse.
     socket.on('disconnect', () => {
+      const jugador = jugadores.get(socket.id);
+
+      if (jugador) {
+        limpiarProximidadBar(io, jugador);
+      }
+
       posicionesPendientes.delete(socket.id);
       ultimasActualizaciones.delete(socket.id);
+      jugadoresCercaBar.delete(socket.id);
     });
-
   });
-    // Difundimos las posiciones cada 100 milisegundos.
+
   setInterval(() => {
     difundirPosiciones(io);
   }, INTERVALO_MOVIMIENTO);
 }
 
 function difundirPosiciones(io) {
-
-  // Si no hay movimientos pendientes, no enviamos nada.
   if (posicionesPendientes.size === 0) return;
 
-  // Convertimos el Map en un array de posiciones.
   const posiciones = Array.from(posicionesPendientes.values());
 
-  // Enviamos todas las posiciones en un único evento.
   io.emit(EVENTOS.POSICIONES_JUGADORES, posiciones);
 
-  // Vaciamos las posiciones que ya hemos enviado.
   posicionesPendientes.clear();
 }
 
