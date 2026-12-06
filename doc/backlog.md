@@ -8,8 +8,8 @@ Puntuació de Taiga a partir de l'estimació: ≤1 h = 1 · 2 h = 2 · 3 h = 3 �
 
 | Persona | Rol | S1 | S2 | S3 | Total | Històries |
 |---|---|---|---|---|---|---|
-| [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | DevOps / desplegament · release manager · suport | 9 h | 10 h | 10 h | **29 h** | 11 |
-| [Miguel](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#miguel) | Backend Socket.IO + lògica de joc · owner del protocol | 9 h | 12 h | 12 h | **33 h** | 12 |
+| [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | DevOps / desplegament · release manager · suport | 9 h | 14 h | 10 h | **33 h** | 13 |
+| [Miguel](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#miguel) | Backend Socket.IO + lògica de joc · owner del protocol | 9 h | 8 h | 12 h | **29 h** | 10 |
 | [Jose Andres](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jose-andres) | Frontend Vue + Pinia · owner d'UX | 9 h | 12 h | 12 h | **33 h** | 13 |
 | [Ricardo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#ricardo) | Espai 2D (Phaser + Tiled) | 9 h | 12 h | 12 h | **33 h** | 12 |
 | [Jordi](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jordi) | WebRTC + base de dades + imatges | 9 h | 12 h | 12 h | **33 h** | 10 |
@@ -53,7 +53,7 @@ Punts per sprint: S1 = 46 · S2 = 64 · S3 = 59. A més, cada persona dedica 12 
 | 21 | HUG-06 | Com a jugador, vull entrar al casino per HTTPS des del servidor de l'institut perquè el navegador em deixi fer servir la càmera i el micròfon | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | Must | 5 | 5 h | HUG-04, HUG-05 |
 | 22 | MIG-05 | Com a jugador, vull que el servidor detecti quan entro en una taula o quan tinc algú a prop perquè la trucada comenci sola amb les persones correctes | [Miguel](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#miguel) | Must | 5 | 4 h | MIG-04, RIC-01 |
 | 23 | MIG-07 | Com a visitant, vull crear un compte i iniciar sessió de manera segura perquè ningú més pugui jugar amb les meves fitxes | [Miguel](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#miguel) | Must | 5 | 4 h | JOR-02 |
-| 24 | MIG-08 | Com a jugador, vull que el resultat de l'escurabutxaques el decideixi el servidor perquè ningú pugui fer trampes canviant el codi del navegador | [Miguel](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#miguel) | Must | 2 | 2 h | MIG-07 |
+| 24 | MIG-08 | Com a jugador, vull que el resultat de l'escurabutxaques el decideixi el servidor perquè ningú pugui fer trampes canviant el codi del navegador | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) (planificada per a en Miguel) | Must | 2 | 2 h | MIG-07 |
 | 25 | JAN-05 | Com a visitant, vull veure la previsualització de la càmera i el micròfon abans d'entrar per comprovar que em veuran i em sentiran bé | [Jose Andres](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jose-andres) | Must | 2 | 2 h | JAN-02 |
 | 26 | JAN-06 | Com a jugador, vull una pantalla principal amb el mapa, la llista de presents i les meves fitxes per saber en tot moment qui hi ha, on és i què fa | [Jose Andres](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jose-andres) | Must | 5 | 4 h | RIC-02, RIC-03, MIG-05 |
 | 27 | JAN-08 | Com a visitant, vull registrar-me i iniciar sessió amb usuari i contrasenya per conservar les meves fitxes i el meu perfil entre visites | [Jose Andres](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jose-andres) | Must | 3 | 3 h | MIG-07 |
@@ -63,7 +63,7 @@ Punts per sprint: S1 = 46 · S2 = 64 · S3 = 59. A més, cada persona dedica 12 
 | 31 | JOR-04 | Com a jugador en trucada, vull un panell de vídeo amb botons per silenciar el micro, apagar la càmera i sortir per controlar què comparteixo amb la taula | [Jordi](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jordi) | Must | 3 | 3 h | JOR-03 |
 | 32 | JOR-06 | Com a jugador, vull pujar una foto de perfil perquè els altres em reconeguin quan no tinc la càmera encesa | [Jordi](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jordi) | Must | 5 | 4 h | MIG-07 |
 | 33 | HUG-07 | Com a jugador connectat des d'una altra xarxa, vull que la videotrucada funcioni encara que sigui darrere del tallafocs de l'institut o amb dades mòbils per poder parlar amb els companys de taula des de qualsevol lloc | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) | Should | 2 | 2 h | HUG-04 |
-| 34 | MIG-06 | Com a jugador, vull enviar missatges al xat general o al de la meva taula per comunicar-me amb els altres | [Miguel](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#miguel) | Should | 2 | 2 h | MIG-03 |
+| 34 | MIG-06 | Com a jugador, vull enviar missatges al xat general o al de la meva taula per comunicar-me amb els altres | [Hugo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#hugo) (planificada per a en Miguel) | Should | 2 | 2 h | MIG-03 |
 | 35 | JAN-07 | Com a jugador, vull xatejar amb tot el casino o només amb la gent de la meva taula per comunicar-me encara que no tingui càmera | [Jose Andres](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#jose-andres) | Should | 3 | 3 h | MIG-06 |
 | 36 | RIC-06 | Com a jugador, vull veure qui tinc a prop i qui està en trucada o té el micro obert per decidir amb qui parlo | [Ricardo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#ricardo) | Should | 3 | 3 h | JOR-04 |
 | 37 | RIC-13 | Com a jugador, vull que el servidor em doni credencials TURN temporals perquè ningú de fora pugui aprofitar el nostre servidor TURN | [Ricardo](https://claude.ai/artifact/Swdd6GCMXW8extgTDgz8VX#ricardo) | Should | 2 | 2 h | MIG-07, HUG-07 |
