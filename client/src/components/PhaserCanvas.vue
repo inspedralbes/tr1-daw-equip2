@@ -25,6 +25,8 @@ const girant = ref(false);
 
 // Símbols disponibles de la màquina
 const simbols = ['🍒', '🍋', '🔔', '⭐', '🍇', '7️⃣'];
+let interval = null;
+let temporitzador = null;
 
 
 // Enviem el perfil de jugador a Phaser
@@ -62,7 +64,7 @@ function tancarMaquina() {
 
     maquinaActiva.value = null;
     eventBus.emit('controls:bloquejar', false);
-    
+
 }
 
 // Iniciem la tirada de la màquina
@@ -71,21 +73,54 @@ function tirar() {
 
     girant.value = true;
 
-    const interval = setInterval(() => {
+    interval = setInterval(() => {
         for (let i = 0; i < rodets.value.length; i++) {
             rodets.value[i] = simbols[Math.floor(Math.random() * simbols.length)];
         }
     }, 100);
 
-    setTimeout(() => {
+    temporitzador = setTimeout(() => {
         clearInterval(interval);
+        interval = null;
+        temporitzador = null;
         girant.value = false;
     }, 2000);
+}
+// Enviem la zona actual del jugador a Phaser.
+function enviarZona() {
+    const jugador = jugadores.buscar(sesion.id);
+    const zona = jugador?.zona ?? null;
+
+    eventBus.emit('zona:actual', zona);
+}
+
+// Enviem l'ocupació de les zones a Phaser.
+function enviarOcupacio() {
+    eventBus.emit('zones:ocupacio', jugadores.porZona);
 }
 
 watch(() => jugadores.enCasino, () => {
     enviarJugadors();
 }, { deep: true });
+
+// Detectem l'entrada i la sortida de les zones.
+watch(() => jugadores.buscar(sesion.id)?.zona, (novaZona, antigaZona) => {
+
+    if (antigaZona) {
+        eventBus.emit('zona:sortida', antigaZona);
+    }
+
+    if (novaZona) {
+        eventBus.emit('zona:entrada', novaZona);
+
+    }
+
+    enviarZona();
+});
+
+watch(() => jugadores.porZona, () => {
+    enviarOcupacio();
+});
 
 onMounted(() => {
 
@@ -93,7 +128,8 @@ onMounted(() => {
   eventBus.on('preparat', enviarJugadors);
   eventBus.on('slot:obrir', obrirMaquina);
   eventBus.on('jugador-mogut-local', actualizarPosicion);
-
+  eventBus.on('preparat', enviarZona);
+  eventBus.on('preparat', enviarOcupacio);
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -115,16 +151,23 @@ onMounted(() => {
 
 onUnmounted(() => {
 
-  // Deixem d'escoltar l'esdeveniment preparat
-  eventBus.off('preparat', actualitzarPerfil);
-  eventBus.off('preparat', enviarJugadors);
-  eventBus.off('slot:obrir', obrirMaquina);
-  eventBus.off('jugador-mogut-local', actualizarPosicion);
+    // Deixem d'escoltar l'esdeveniment preparat
+    eventBus.off('preparat', actualitzarPerfil);
+    eventBus.off('preparat', enviarJugadors);
+    eventBus.off('slot:obrir', obrirMaquina);
+    eventBus.off('jugador-mogut-local', actualizarPosicion);
+    eventBus.off('preparat', enviarZona);
+    eventBus.off('preparat', enviarOcupacio);
 
-  if (game) {
-    game.destroy(true)
-    game = null
-  }
+
+    //Netegem els temporitzadors de la màquina
+    clearInterval(interval);
+    clearTimeout(temporitzador);
+
+    if (game) {
+        game.destroy(true)
+        game = null
+    }
 })
 </script>
 
@@ -134,17 +177,16 @@ onUnmounted(() => {
   <div v-if="maquinaActiva" class="modal-overlay">
     <div class="modal-contingut">
         <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
-        
+
         <div class="rodets">
             <div v-for="(simbol, index) in rodets" :key="index" class="rodet">
                 {{ simbol }}
             </div>
-        </div> 
-    
+        </div>
+
         <button @click="tirar" :disabled="girant">Tirar</button>
-        <button @click="tancarMaquina">Tancar</button>
-    </div>
-  </div> 
+        <button @click="tancarMaquina" :disabled="girant">Tancar</button>    </div>
+  </div>
 </template>
 <style scoped>
 .modal-overlay {

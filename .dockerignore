@@ -4,7 +4,17 @@
 .github
 .env
 .env.*
-client
+
+# Excluir el cliente, excepto el mapa Tiled que necesita el servidor
+client/*
+!client/public/
+client/public/*
+!client/public/assets/
+client/public/assets/*
+!client/public/assets/maps/
+client/public/assets/maps/*
+!client/public/assets/maps/casino.json
+
 doc
 docker
 deploy

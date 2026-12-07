@@ -8,6 +8,11 @@ const EVENTOS = Object.freeze({
   ACTUALIZAR_POSICION_JUGADOR: 'actualizarPosicionJugador',
   POSICIONES_JUGADORES: 'posicionesJugadores',
   ACTUALIZAR_ESTADO_LLAMADA: 'actualizarEstadoLlamada',
+  // Chat (JAN-07 en el cliente, MIG-06 en el servidor). Iguales que en shared/eventos.js
+  ENVIAR_MENSAJE: 'enviarMissatge',
+  MENSAJE_CHAT: 'missatgeXat',
+  // Escurabutxaques (RIC-07 en el cliente, MIG-08 en el servidor). Igual que en shared/eventos.js
+  TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
 })
 
 export default EVENTOS

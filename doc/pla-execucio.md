@@ -76,8 +76,8 @@ Les estimacions són el temps de **programar i provar** cada història. Si una h
 
 | Persona | Responsabilitat | Revisa les PR de |
 |---|---|---|
-| **Hugo** | Desplegament: GitFlow i protecció de branques, Docker i Compose, Nginx, HTTPS, servidor TURN, CI/CD i el servidor de l'institut. És el *release manager*: fusiona `dev` → `main` al final de cada sprint (el tag i el desplegament els fa GitHub Actions). **Suport transversal**: és la primera persona a qui s'acudeix quan algú s'encalla, i el segon revisor de les històries crítiques | Jordi (i, com a segon revisor, MIG-05, MIG-07, JOR-03 i MIG-09) |
-| **Miguel** | Servidor: estat de la sala, moviment, zones i proximitat, xat, autenticació, lògica de l'escurabutxaques, de la ruleta i de la caixa, reconnexió i seguretat. És l'owner del protocol | Hugo |
+| **Hugo** | Desplegament: GitFlow i protecció de branques, Docker i Compose, Nginx, HTTPS, servidor TURN, CI/CD i el servidor de l'institut. És el *release manager*: fusiona `dev` → `main` al final de cada sprint (el tag i el desplegament els fa GitHub Actions). **Suport transversal**: és la primera persona a qui s'acudeix quan algú s'encalla, i el segon revisor de les històries crítiques. Al sprint 2 també fa el servidor del xat (MIG-06) i de l'escurabutxaques (MIG-08), que estaven planificats per a en Miguel, perquè tothom toqui més d'una part del projecte | Jordi (i, com a segon revisor, MIG-05, MIG-07, JOR-03 i MIG-09) |
+| **Miguel** | Servidor: estat de la sala, moviment, zones i proximitat, autenticació, lògica de la ruleta i de la caixa, reconnexió i seguretat. És l'owner del protocol | Hugo |
 | **Jose Andres** | Frontend Vue: esquelet, router, stores de Pinia, Entrada, Lobby, vista Casino, presència, xat, login, panell d'apostes, resum, perfil i usabilitat. Modera la fase de visió del kick-off | Ricardo |
 | **Ricardo** | Espai 2D: mapa amb Tiled, escena, avatars locals i remots, zones, indicadors, escurabutxaques, ruleta animada, caixa, sons i rendiment. Peça de backend: credencials temporals del TURN (RIC-13) | Jose Andres |
 | **Jordi** | Vídeo i dades: senyalització WebRTC, trucades de taula i de proximitat, panell de vídeo, base de dades, foto de perfil, estadístiques i API de resum i rànquing | Miguel |
@@ -86,8 +86,8 @@ Les estimacions són el temps de **programar i provar** cada història. Si una h
 
 | | Sprint 1 · Obrim portes | Sprint 2 · Seu a la taula | Sprint 3 · Fem joc |
 |---|---|---|---|
-| **Hugo** | Repositori i GitFlow, `docker compose` de desenvolupament, CI, sol·licitud del servidor | Nginx de producció, HTTPS, primer desplegament de `main` i coturn · 2 h de suport | Producció, seguretat del desplegament, README, proves E2E i release · 2 h de suport |
-| **Miguel** | Esquelet del servidor, constants i protocol, entrar i sortir, moviment | Zones i proximitat, xat, autenticació, escurabutxaques | Ruleta, reconnexió, caixa, seguretat |
+| **Hugo** | Repositori i GitFlow, `docker compose` de desenvolupament, CI, sol·licitud del servidor | Nginx de producció, HTTPS, primer desplegament de `main` i coturn. Servidor del xat i de l'escurabutxaques (MIG-06 i MIG-08) · 2 h de suport | Producció, seguretat del desplegament, README, proves E2E i release · 2 h de suport |
+| **Miguel** | Esquelet del servidor, constants i protocol, entrar i sortir, moviment | Zones i proximitat i autenticació (el xat i l'escurabutxaques els fa en Hugo) | Ruleta, reconnexió, caixa, seguretat |
 | **Jose Andres** | Esquelet Vue, Entrada, Lobby, stores | Càmera, vista Casino i presència, xat, login | Panell de la ruleta, Resum, avisos, perfil i rànquing, usabilitat |
 | **Ricardo** | Mapa, escena i avatar, bus Vue ↔ Phaser, avatars remots | Zones, indicadors, escurabutxaques, credencials TURN | Ruleta animada, caixa, sons, rendiment |
 | **Jordi** | Prova de WebRTC, base de dades | Trucada de taula, panell de vídeo, TURN al client, foto de perfil | Trucada al bar, estadístiques i API, qui parla, proves de vídeo |
@@ -165,7 +165,7 @@ Quan algú depèn d'una altra persona, treballa mentrestant amb **dades simulade
 | Dj 26/11 | Entrar i sortir (MIG-03) | Miguel | Jose Andres (JAN-03), Ricardo (RIC-04) |
 | Dv 27/11 | Moviment (MIG-04) i base de dades (JOR-02) | Miguel · Jordi | Ricardo (RIC-04) · Miguel (MIG-07, MIG-11) |
 | Dt 01/12 | Zones i proximitat (MIG-05) | Miguel | Jordi (JOR-03), Ricardo (RIC-05), Jose Andres (JAN-06) |
-| Dc 02/12 | Autenticació (MIG-07) | Miguel | Jose Andres (JAN-08), Miguel (MIG-08), Jordi (JOR-06) |
+| Dc 02/12 | Autenticació (MIG-07) | Miguel | Jose Andres (JAN-08), Hugo (MIG-08), Jordi (JOR-06) |
 | Dc 02/12 | Primer desplegament de `main` amb HTTPS (HUG-06) | Hugo | Tots, per provar la càmera entre ordinadors |
 | Dj 03/12 | TURN (HUG-07) i credencials temporals (RIC-13) | Hugo · Ricardo | Jordi (JOR-05) |
 | Dj 03/12 | Panell de vídeo (JOR-04) | Jordi | Ricardo (RIC-06) |

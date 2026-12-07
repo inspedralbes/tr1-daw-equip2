@@ -1,14 +1,10 @@
-// Registro e inicio de sesión contra la API del servidor (JAN-08, depende de MIG-07).
-//
-// Contrato PROPUESTO a Miguel (hay que confirmarlo con él):
+// Registro e inicio de sesión contra la API del servidor (JAN-08). El servidor es MIG-07
+// (server/routes/auth.js) y el contrato está en doc/api.md:
 //   POST /api/auth/registre  { nom, contrasenya } → 201 { token, usuari }  · 409 USUARI_EXISTENT
 //   POST /api/auth/login     { nom, contrasenya } → 200 { token, usuari }  · 401 CREDENCIALS_INCORRECTES
 //   GET  /api/auth/jo        (Authorization: Bearer <token>) → 200 { usuari } · 401
 //   usuari = { id, nom, saldo, foto }   ·   errores: { error, codigo }
 import { peticion, ErrorApi } from './api'
-import * as simulada from './authSimulada' // ⚠️ PROVISIONAL hasta MIG-07
-
-const SIMULAR = true // ⚠️ PROVISIONAL: se borra (con el import de arriba) cuando llegue MIG-07
 
 // Código del servidor → mensaje para el usuario.
 const MENSAJES = {
@@ -29,7 +25,6 @@ function traducir(e) {
 
 export async function registrar(datos) {
   try {
-    if (SIMULAR) return await simulada.registrar(datos)
     return await peticion('/api/auth/registre', { metodo: 'POST', cuerpo: datos })
   } catch (e) {
     throw traducir(e)
@@ -38,7 +33,6 @@ export async function registrar(datos) {
 
 export async function iniciarSesion(datos) {
   try {
-    if (SIMULAR) return await simulada.iniciarSesion(datos)
     return await peticion('/api/auth/login', { metodo: 'POST', cuerpo: datos })
   } catch (e) {
     throw traducir(e)
@@ -47,7 +41,6 @@ export async function iniciarSesion(datos) {
 
 export async function obtenerPerfil(token) {
   try {
-    if (SIMULAR) return await simulada.obtenerPerfil(token)
     return await peticion('/api/auth/jo', { token })
   } catch (e) {
     throw traducir(e)
