@@ -8,7 +8,7 @@ Com s'interrelacionen les peces de CasinoPlaza, en local i a producció. És l'e
 |---|---|---|---|
 | **Client** | Vue 3, Pinia i Vue Router; Phaser 4 per al mapa; Vite | [`client/`](../client) | Les pantalles (entrada, lobby, casino i resum), el mapa 2D amb els avatars i la videotrucada |
 | **Servidor** | Node.js 22, Express 5 i Socket.IO 4.8 | [`server/`](../server), [`shared/`](../shared), [`db/`](../db) i [`senyalitzacio-webrtc.js`](../senyalitzacio-webrtc.js) | L'estat de la sala en memòria (jugadors, estats i zones), l'API HTTP i la senyalització del vídeo |
-| **Base de dades** | MySQL 8.4 | [`docker/mysql/init/`](../docker/mysql/init) | Usuaris, partides, apostes, sessions al casino i coincidències ([model](model-er.md), JOR-02). El servidor encara no la fa servir: hi començarà amb l'autenticació (MIG-07) |
+| **Base de dades** | MySQL 8.4 | [`docker/mysql/init/`](../docker/mysql/init) | Usuaris, partides, apostes, sessions al casino i coincidències ([model](model-er.md), JOR-02). El servidor hi desa els comptes del login (MIG-07) i el saldo de fitxes |
 | **TURN** | coturn 4.19 | [`deploy/coturn/`](../deploy/coturn) | Fa de pont per al vídeo quan dos navegadors no es poden connectar directament ([HUG-07](desplegament.md#servidor-turn-hug-07)). Només a producció |
 | **Nginx del servidor** | Nginx i Let's Encrypt | [`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf) | L'HTTPS i el proxy cap als contenidors. Només a producció |
 
@@ -87,7 +87,7 @@ Diferències amb producció:
 | De → a | Com | Per a què | Document |
 |---|---|---|---|
 | Client → servidor | Socket.IO (WebSocket) | Entrar a la sala, la llista de jugadors, els estats (lobby i casino) i les zones | [`shared/protocol-v1.md`](../shared/protocol-v1.md) (MIG-02) |
-| Client → servidor | HTTP, `/api/` | Ara, `/api/health`. El client ja crida `/api/auth/registre`, `/api/auth/login` i `/api/auth/jo` (JAN-08), però de moment ho resol una simulació dins del navegador fins que hi hagi MIG-07 | `api.md` (pendent) |
+| Client → servidor | HTTP, `/api/` | `/api/health` i el login: `/api/auth/registre`, `/api/auth/login` i `/api/auth/jo` (MIG-07). El token que en surt també cal per connectar-se al Socket.IO | [`api.md`](api.md) |
 | Client → servidor → client | Socket.IO | Senyalització del vídeo: el servidor reenvia l'oferta, la resposta i els candidats ICE només dins de la mateixa sala de vídeo | [`protocol-webrtc.md`](protocol-webrtc.md) (JOR-01) |
 | Client ↔ client | WebRTC en malla | El vídeo i l'àudio de la taula. **No passen pel servidor**: cada navegador envia el seu vídeo a cada company | [`protocol-webrtc.md`](protocol-webrtc.md) |
 | Client → coturn | STUN i TURN | Saber la IP pública i, si no hi ha connexió directa, fer passar el vídeo pel servidor | [`desplegament.md`](desplegament.md#servidor-turn-hug-07) (HUG-07) |
@@ -130,10 +130,13 @@ flowchart TB
 |---|---|
 | [`server/server.js`](../server/server.js) | El punt d'entrada: Express i Socket.IO al mateix port (3000), amb CORS per a `CLIENT_ORIGIN`. És el que arranquen els Dockerfiles |
 | [`server/routes/health.js`](../server/routes/health.js) | `/api/health`, que fa servir el healthcheck de producció |
-| [`server/sockets/index.js`](../server/sockets/index.js) | A cada connexió hi enganxa els mòduls: jugadors i senyalització del vídeo |
+| [`server/routes/auth.js`](../server/routes/auth.js) | Registre, inici de sessió i usuari actual (MIG-07) |
+| [`server/config/auth.js`](../server/config/auth.js) | Contrasenyes amb bcrypt, tokens JWT i el *middleware* `requereixSessio` per a les rutes que necessiten sessió |
+| [`server/sockets/index.js`](../server/sockets/index.js) | Primer comprova el token de cada connexió (`autenticacio.js`) i després hi enganxa els mòduls: jugadors, moviment, senyalització del vídeo, xat i escurabutxaques |
 | [`server/sockets/jugadores.js`](../server/sockets/jugadores.js) | L'estat de la sala en memòria: entrar, estats (lobby i casino), zones i desconnexió |
+| [`server/sockets/saldo.js`](../server/sockets/saldo.js) | El saldo de fitxes de cada compte, a la BD |
 | [`shared/`](../shared) | Constants que comparteixen el client i el servidor: esdeveniments i zones del mapa |
-| [`db/`](../db) | La capa d'accés a MySQL, amb consultes parametritzades. Preparada per a l'autenticació |
+| [`db/`](../db) | La capa d'accés a MySQL, amb consultes parametritzades |
 
 - **L'estat de la sala és en memòria**, no a la BD: qui hi ha, on és i en quin estat. És el que canvia molts cops per segon. Si el servidor es reinicia, es perd, i els jugadors han de tornar a entrar.
 - **A la BD només hi va el que s'ha de conservar:** usuaris, fitxes, partides i estadístiques.
