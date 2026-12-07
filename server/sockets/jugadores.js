@@ -91,15 +91,16 @@ function configurarJugadores(io, socket) {
       });
     }
 
-    if (!datos || typeof datos !== 'object' ||
-        typeof datos.nombre !== 'string') {
+    if (!datos || typeof datos !== 'object') {
       return responderRegistro({
         ok: false,
         error: 'Dades de registre no vàlides.'
       });
     }
 
-    const nombre = datos.nombre.trim();
+    // El nom és el del compte amb què s'ha iniciat sessió (MIG-07): no es fa cas del que
+    // envia el client, perquè ningú es pugui fer passar per un altre.
+    const nombre = socket.data.usuari.nom;
 
     if (nombre.length < 2 || nombre.length > 20) {
       return responderRegistro({
@@ -112,10 +113,11 @@ function configurarJugadores(io, socket) {
       jugador => jugador.nombre.toLowerCase() === nombre.toLowerCase()
     );
 
+    // Els noms dels comptes són únics: si ja hi és, és el mateix compte en una altra pestanya.
     if (nombreOcupado) {
       return responderRegistro({
         ok: false,
-        error: 'Aquest nom ja està en ús. Tria un altre.'
+        error: 'Ja ets dins del casino en una altra pestanya.'
       });
     }
 

@@ -7,10 +7,10 @@
 // Ana i Biel entren al casino (tots dos surten a la recepció, la mateixa zona),
 // en Dani entra i camina fins al passadís (sense zona) i la Clara es queda al lobby.
 // Es comprova qui rep cada missatge i els errors.
+// Cada jugador té el seu compte (des de MIG-07, sense token no es pot connectar).
 import { io } from 'socket.io-client'
 import EVENTOS from './src/services/eventos.js'
-
-const URL_SERVIDOR = process.env.URL_SERVIDOR ?? 'http://localhost:3000'
+import { URL_SERVIDOR, crearCompte } from './test-comptes.mjs'
 
 let errors = 0
 function comprovar(condicio, descripcio) {
@@ -35,10 +35,11 @@ function emitir(socket, evento, datos) {
     return socket.timeout(5000).emitWithAck(evento, datos)
 }
 
-// Crea un jugador: el connecta, el registra i, si cal, l'entra al casino.
+// Crea un jugador: el compte, el connecta amb el token, el registra i, si cal, l'entra al casino.
 // Guarda tots els missatges del xat que li arriben a `rebuts`.
 async function crearJugador(nombre, color, entrarAlCasino) {
-    const socket = io(URL_SERVIDOR, { autoConnect: false })
+    const { token } = await crearCompte(nombre, { nom: nombre })
+    const socket = io(URL_SERVIDOR, { autoConnect: false, auth: { token } })
     const rebuts = []
     socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => rebuts.push(mensaje))
 

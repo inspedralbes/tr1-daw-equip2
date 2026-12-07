@@ -6,6 +6,8 @@ const { Server } = require('socket.io');
 // Importamos nuestros módulos.
 const { corsMiddleware, configuracionCors } = require('./config/cors');
 const healthRouter = require('./routes/health');
+// Registre, inici de sessió i usuari actual (MIG-07).
+const authRouter = require('./routes/auth');
 const configurarSockets = require('./sockets');
 
 // Creamos la aplicación de Express.
@@ -14,8 +16,24 @@ const app = express();
 // Aplicamos la configuración CORS a Express.
 app.use(corsMiddleware);
 
+// Llegeix el cos JSON de les peticions (com a molt 10 KB: només hi ha formularis petits).
+app.use(express.json({ limit: '10kb' }));
+
 // Conectamos las rutas HTTP.
 app.use('/api', healthRouter);
+app.use('/api', authRouter);
+
+// Si una ruta falla (p. ex. la BD no respon), el client rep JSON amb { error, codigo }, no una pàgina HTML.
+// Express 5 hi envia també els errors de les funcions async.
+// eslint-disable-next-line no-unused-vars
+app.use((error, req, res, next) => {
+    if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
+        return res.status(400).json({ error: 'Petició no vàlida.', codigo: 'DADES_INVALIDES' });
+    }
+
+    console.error('Error a', req.method, req.originalUrl, error);
+    res.status(500).json({ error: 'Error del servidor. Torna-ho a provar.', codigo: 'ERROR' });
+});
 
 // Creamos el servidor HTTP utilizando Express.
 const server = http.createServer(app);

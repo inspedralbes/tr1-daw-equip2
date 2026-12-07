@@ -5,16 +5,16 @@
 //   cd client && node test-escurabutxaques.mjs
 //
 // 1. Les regles del joc (sense servidor): la taula de premis i quant torna la màquina.
-// 2. El servidor de veritat: un jugador prova cada error, camina fins a les màquines i tira.
+// 2. El servidor de veritat: un jugador amb un compte nou (1000 fitxes) prova cada error,
+//    camina fins a les màquines i tira. Al final es comprova que el saldo s'ha desat a la BD.
 import { createRequire } from 'node:module'
 import { io } from 'socket.io-client'
 import EVENTOS from './src/services/eventos.js'
+import { URL_SERVIDOR, crearCompte } from './test-comptes.mjs'
 
 const require = createRequire(import.meta.url)
 const { SIMBOLS, PREMIS_TRIO, generarRodets, calcularPremi, apostaValida } =
     require('../server/sockets/escurabutxaques.js')
-
-const URL_SERVIDOR = process.env.URL_SERVIDOR ?? 'http://localhost:3000'
 
 let errors = 0
 function comprovar(condicio, descripcio) {
@@ -86,12 +86,12 @@ const tirar = (socket, maquina, aposta) =>
 
 async function provarServidor() {
     console.log('--- SERVIDOR ---')
-    const socket = io(URL_SERVIDOR, { autoConnect: false })
+    const { token } = await crearCompte('Eva')
+    const socket = io(URL_SERVIDOR, { autoConnect: false, auth: { token } })
 
     try {
         await conectar(socket)
         const registre = await emitir(socket, EVENTOS.REGISTRAR_JUGADOR, {
-            nombre: `Eva${Date.now() % 10000}`,
             avatar: 'avatar-1',
             color: '#8e44ad'
         })
@@ -130,6 +130,12 @@ async function provarServidor() {
         await esperar(2050)
         r = await tirar(socket, 'slot_02', 100)
         comprovar(r.ok && r.saldo === saldo - 100 + r.premi, `després de 2 s, tirada de 100: saldo ${saldo} - 100 + ${r.premi} = ${r.saldo}`)
+
+        // El saldo és el del compte, a la BD: el torna /api/auth/jo encara que es tanqui el socket.
+        socket.disconnect()
+        const jo = await fetch(`${URL_SERVIDOR}/api/auth/jo`, { headers: { Authorization: `Bearer ${token}` } })
+        const { usuari } = await jo.json()
+        comprovar(usuari?.saldo === r.saldo, `el saldo s'ha desat a la BD: /api/auth/jo diu ${usuari?.saldo}`)
     } catch (error) {
         console.error('Error durant la prova:', error)
         errors++

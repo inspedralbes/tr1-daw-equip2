@@ -16,10 +16,23 @@ La versió 1 del protocol gestiona:
 
 ## 2. Identificació i dades dels jugadors
 
+### 2.1. Connexió amb sessió (MIG-07)
+
+Per connectar-se al Socket.IO cal haver iniciat sessió ([`doc/api.md`](../doc/api.md)). El client envia el token al *handshake*:
+
+```js
+const socket = io(URL_SERVIDOR, { auth: { token } })
+```
+
+- Sense token, o amb un token fals o caducat, el servidor rebutja la connexió: al client arriba `connect_error` amb el missatge `TOKEN_INVALID`.
+- Si el token és vàlid, el servidor sap de quin compte és el socket (`socket.data.usuari = { id, nom }`). D'aquí surten el nom del jugador i el saldo de fitxes.
+
+### 2.2. Dades dels jugadors
+
 Cada jugador registrat tindrà les dades següents:
 
 - `id`: identificador únic generat pel servidor mitjançant `socket.id`.
-- `nombre`: nom del jugador proporcionat pel client.
+- `nombre`: el nom del compte amb què s'ha iniciat sessió.
 - `avatar`: identificador de l'avatar seleccionat.
 - `color`: color del jugador en format hexadecimal.
 - `estado`: estat actual del jugador (`lobby` o `casino`).
@@ -63,8 +76,8 @@ Payload:
 
 El servidor valida les dades rebudes:
 
-- El nom ha de ser una cadena de text d'entre 2 i 20 caràcters, després d'eliminar els espais inicials i finals.
-- No es permeten noms duplicats, sense distingir entre majúscules i minúscules.
+- El nom és **el del compte** de la sessió (MIG-07): el `nombre` que envia el client no es fa servir, perquè ningú es pugui fer passar per un altre.
+- Un mateix compte no pot ser dues vegades dins (p. ex. en dues pestanyes): la segona rep l'error `Ja ets dins del casino en una altra pestanya.`
 - L'avatar ha de ser una cadena de fins a 30 caràcters i només pot contenir lletres minúscules, números i guions.
 - El color ha de tenir el format hexadecimal `#RRGGBB`.
 - Un mateix socket no pot registrar-se més d'una vegada.
@@ -415,7 +428,7 @@ Després resta l'aposta, genera els tres rodets a l'atzar (amb `crypto.randomInt
 
 De mitjana, la màquina torna el 91,7 % del que s'hi aposta.
 
-**Saldo:** de moment, cada jugador comença amb 1000 fitxes i el saldo es guarda en memòria al servidor (`server/sockets/saldo.js`). Es perd en desconnectar-se. Quan hi hagi l'autenticació (MIG-07), es llegirà i es desarà a `usuaris.saldo`, i cada tirada es guardarà a les taules `partides` i `apostes`.
+**Saldo:** és el del compte, a la BD (`usuaris.saldo`): es conserva entre sessions. Un compte nou en té 1000. La tirada primer resta l'aposta amb una operació atòmica (si no n'hi ha prou, no canvia res) i després suma el premi, així que dues tirades alhora no poden gastar més fitxes de les que hi ha. Desar cada tirada a les taules `partides` i `apostes` (per a les estadístiques, JOR-08) encara no està fet.
 
 **Resposta del servidor (ACK):**
 
@@ -447,9 +460,9 @@ Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no và
 
 ## 4. Flux de connexió i registre
 
-1. El client estableix una connexió amb el servidor Socket.IO.
-2. El servidor detecta la connexió mitjançant l'esdeveniment intern `connection`.
-3. El client envia `registrarJugador` amb el nom, l'avatar i el color.
+1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.
+2. El client estableix una connexió amb el servidor Socket.IO amb el token al *handshake*. Si el token no és vàlid, la connexió es rebutja (`TOKEN_INVALID`).
+3. El client envia `registrarJugador` amb l'avatar i el color. El nom és el del compte.
 4. El servidor valida les dades rebudes.
 5. Si les dades són correctes, crea i emmagatzema el jugador.
 6. El servidor envia `listaJugadores` al jugador que acaba de registrar-se.
@@ -496,6 +509,7 @@ Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
 
 ## 7. Consideracions generals
 
+- Només es pot connectar al Socket.IO qui ha iniciat sessió: el token va al *handshake* (MIG-07).
 - El servidor és l'autoritat sobre la informació dels jugadors connectats.
 - Els identificadors dels jugadors sempre els genera el servidor.
 - Els clients no poden registrar identificadors propis.

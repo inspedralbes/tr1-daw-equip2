@@ -27,6 +27,8 @@ services:
       # per a les credencials temporals del turn (RIC-13). el secret no s'envia mai al client
       TURN_SECRET: ${TURN_SECRET:?Falta TURN_SECRET al .env}
       TURN_HOST: ${TURN_HOST:-g2.daw.inspedralbes.cat}
+      # per signar els tokens del login (MIG-07)
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET al .env}
     volumes:
       - uploads:/app/uploads
     depends_on:
