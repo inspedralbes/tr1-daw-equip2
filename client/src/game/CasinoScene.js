@@ -158,6 +158,14 @@ export class CasinoScene extends Phaser.Scene {
 
         eventBus.on('zona:actual', this.rebreZona);
 
+        // Recuperem la posició vàlida del jugador.
+        this.rebreCorreccio = (posicio) => {
+            this.jugador.body.reset(posicio.x, posicio.y);
+            this.jugador.setVelocity(0, 0);
+        };
+
+        eventBus.on('jugador:corregir-posicio', this.rebreCorreccio);
+
         // Mentre s'escriu al xat (JAN-07), el teclat és per al camp de text, no per moure's.
         this.bloquejarTeclat = (bloquejar) => {
             this.input.keyboard.enabled = !bloquejar;
@@ -179,6 +187,7 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('zona:actual', this.rebreZona);
             eventBus.off('zones:ocupacio', this.rebreOcupacio);
             eventBus.off('teclat:bloquejar', this.bloquejarTeclat);
+            eventBus.off('jugador:corregir-posicio', this.rebreCorreccio);
         });
 
         this.events.once('destroy', () => {
@@ -186,6 +195,7 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('zona:actual', this.rebreZona);
             eventBus.off('zones:ocupacio', this.rebreOcupacio);
             eventBus.off('teclat:bloquejar', this.bloquejarTeclat);
+            eventBus.off('jugador:corregir-posicio', this.rebreCorreccio);
         });
 
     }

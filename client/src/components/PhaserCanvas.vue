@@ -64,6 +64,7 @@ watch(() => jugadores.buscar(sesion.id)?.zona, (novaZona, antigaZona) => {
 
     if (novaZona) {
         eventBus.emit('zona:entrada', novaZona);
+
     }
 
     enviarZona();
