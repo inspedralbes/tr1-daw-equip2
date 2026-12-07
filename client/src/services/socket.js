@@ -6,6 +6,7 @@ import { io } from 'socket.io-client'
 import EVENTOS from './eventos'
 import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
+import { useChatStore } from '@/stores/chat'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
 export const socket = io(URL_SERVIDOR, { autoConnect: false })
@@ -32,6 +33,10 @@ function registrarEscuchas() {
   socket.on(EVENTOS.POSICIONES_JUGADORES, (posiciones) => {
     jugadores.actualizarPosiciones(posiciones)
   })
+
+  // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
+  const chat = useChatStore()
+  socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
 
 }
 
@@ -65,10 +70,11 @@ export function conectar(token = null) {
   })
 }
 
-// Cierra la conexión y vacía la lista de jugadores.
+// Cierra la conexión y vacía la lista de jugadores y el chat.
 export function desconectar() {
   socket.disconnect()
   useJugadoresStore().vaciar()
+  useChatStore().vaciar()
 
   clearTimeout(temporizadorMovimiento)
   temporizadorMovimiento = null
@@ -97,6 +103,12 @@ export function actualizarEstado(estado) {
   return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
 }
 
+// Envía un mensaje al chat y espera la confirmación del servidor (JAN-07).
+// canal: 'general' (todo el casino) o 'mesa' (los de mi zona). La zona la decide el servidor.
+export function enviarMensaje(canal, texto) {
+  return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
+}
+
 let ultimaPosicion = null
 let temporizadorMovimiento = null
 
@@ -113,4 +125,9 @@ export function actualizarPosicion(posicion) {
 
         temporizadorMovimiento = null
     }, 100)
+}
+
+// Enviar l'estat de la videotrucada al servidor.
+export function actualizarEstadoLlamada(datos) {
+  emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
 }

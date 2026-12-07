@@ -18,6 +18,7 @@ const ICE_PER_DEFECTE = [{ urls: 'stun:stun.l.google.com:19302' }]
 const MISSATGES_ERROR = {
   SALA_PLENA: 'La sala és plena (màxim 6 persones).',
   DADES_INVALIDES: 'El nom o la sala no són vàlids.',
+  ZONA_INVALIDA: 'No ets a la zona de la taula.',
 }
 
 const ESTATS = {
@@ -31,28 +32,38 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
   const local = ref(null) // el nostre stream (null si no tenim càmera ni micro)
   const remots = ref([]) // [{ id, nom, stream, estat }]
   const dins = ref(false)
+  const confirmada = ref(false)
   const error = ref('')
 
   // Estat intern que Vue no ha de vigilar: id -> { pc, candidatsPendents, remotaFeta }
   const connexions = new Map()
   let streamLocal = null
+  let intentTrucada = 0
 
   // ---------- Mitjans locals ----------
 
-  async function obrirMitjans() {
-    // Si la càmera és ocupada (p. ex. una altra pestanya a Windows) provem només l'àudio.
-    // Si tampoc, entrem sense mitjans propis i només rebem.
-    for (const restriccions of [{ video: true, audio: true }, { audio: true }]) {
-      try {
-        streamLocal = await navigator.mediaDevices.getUserMedia(restriccions)
-        break
-      } catch {
-        streamLocal = null
+async function obrirMitjans(intent) {
+  for (const restriccions of [{ video: true, audio: true }, { audio: true }]) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(restriccions)
+
+      // Si hem canviat de zona, aturem els mitjans de la trucada anterior.
+      if (intent !== intentTrucada) {
+        stream.getTracks().forEach((pista) => pista.stop())
+        return
       }
+
+      streamLocal = stream
+      break
+    } catch {
+      if (intent !== intentTrucada) return
+
+      streamLocal = null
     }
-    // markRaw: Vue no ha d'embolcallar un MediaStream en un proxy (srcObject el rebutjaria).
-    local.value = streamLocal ? markRaw(streamLocal) : null
   }
+
+  local.value = streamLocal ? markRaw(streamLocal) : null
+}
 
   function aturarMitjans() {
     streamLocal?.getTracks().forEach((pista) => pista.stop())
@@ -127,6 +138,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
 
   // Som el nouvingut: truquem a tots els qui ja hi eren.
   async function alRebrePeers({ peers }) {
+    confirmada.value = true
     for (const { id, nom } of peers) {
       try {
         const { pc } = crearConnexio(id, nom, true)
@@ -201,29 +213,42 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
 
   // ---------- API pública ----------
 
-  async function unirse(sala, nom) {
-    if (dins.value) return
-    dins.value = true
-    error.value = ''
-    await obrirMitjans()
-    if (!dins.value) {
-      // L'usuari ha sortit mentre esperàvem el permís de la càmera.
-      aturarMitjans()
-      return
-    }
-    for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.on(esdeveniment, funcio)
-    socket.emit('webrtc:join', { sala, nom })
+async function unirse(sala, nom) {
+  if (dins.value) return
+
+  dins.value = true
+  error.value = ''
+
+  intentTrucada++
+  const intent = intentTrucada
+
+  await obrirMitjans(intent)
+
+  if (!dins.value || intent !== intentTrucada) {
+    return
   }
 
-  function sortir() {
-    if (dins.value) socket.emit('webrtc:leave')
-    for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.off(esdeveniment, funcio)
-    for (const id of connexions.keys()) tancarConnexio(id)
-    aturarMitjans()
-    dins.value = false
+  for (const [esdeveniment, funcio] of Object.entries(escoltes)) {
+    socket.on(esdeveniment, funcio)
   }
+
+  socket.emit('webrtc:join', { sala, nom })
+}
+
+function sortir() {
+  intentTrucada++
+
+  if (dins.value) socket.emit('webrtc:leave')
+  for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.off(esdeveniment, funcio)
+  for (const id of connexions.keys()) tancarConnexio(id)
+  aturarMitjans()
+  dins.value = false
+  confirmada.value = false
+}
 
   onUnmounted(sortir)
 
-  return { local, remots, dins, error, unirse, sortir }
+return {
+  local, remots, dins, confirmada, error, unirse, sortir
+}
 }

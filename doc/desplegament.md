@@ -135,6 +135,18 @@ Per a l'equip:
 2. Es fusiona amb **«Create a merge commit»**, no amb «Squash and merge». Si es fa squash, `main` i `dev` deixen de tenir el mateix historial i la PR següent de `dev` a `main` surt plena de conflictes.
 3. GitHub Actions posa el tag, crea la *release* i ho desplega sol quan la CI de `main` passa (vegeu [Desplegament automàtic](#desplegament-automàtic-hug-10)). No cal fer res a mà.
 
+**Secrets al `.env` del servidor.** Si una versió necessita una variable nova al `.env`, s'ha d'afegir al servidor **abans** de fusionar a `main`. Si no hi és, el desplegament falla amb «Falta … al .env» i els contenidors que ja funcionaven continuen en marxa. Només lletres i números (`openssl rand -hex 32`):
+
+| Variable | Des de | Per a què |
+|---|---|---|
+| `TURN_SECRET` | v0.2.1 (HUG-07) | Credencials temporals del TURN |
+| `JWT_SECRET` | La primera versió amb el login (MIG-07) | Signar els tokens del login. Si canvia, tothom ha de tornar a iniciar sessió |
+
+```bash
+cd /opt/casinoplaza
+grep -c '^JWT_SECRET=' .env || echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+```
+
 **El primer cop al servidor** (fet el 30/11, a `/opt/casinoplaza`). El repositori ara és públic, així que el `git clone` funciona sense credencials. Si tornés a ser privat, caldria un *token* de GitHub amb permís de només lectura.
 
 ```bash

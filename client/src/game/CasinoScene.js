@@ -158,16 +158,34 @@ export class CasinoScene extends Phaser.Scene {
 
         eventBus.on('zona:actual', this.rebreZona);
 
+        // Mentre s'escriu al xat (JAN-07), el teclat és per al camp de text, no per moure's.
+        this.bloquejarTeclat = (bloquejar) => {
+            this.input.keyboard.enabled = !bloquejar;
+            if (bloquejar) {
+                this.input.keyboard.disableGlobalCapture(); // deixa passar W, A, S, D, fletxes i espai
+                this.input.keyboard.resetKeys(); // que cap tecla es quedi "premuda"
+            } else {
+                this.input.keyboard.enableGlobalCapture();
+            }
+        };
+
+        eventBus.on('teclat:bloquejar', this.bloquejarTeclat);
+
         eventBus.emit('preparat');
 
-        // Eliminem el listener quan es destrueix l'escena
+        // Eliminem els listeners quan es destrueix l'escena.
         this.events.once('shutdown', () => {
             eventBus.off('perfil:local', this.rebrePerfil);
             eventBus.off('zona:actual', this.rebreZona);
+            eventBus.off('zones:ocupacio', this.rebreOcupacio);
+            eventBus.off('teclat:bloquejar', this.bloquejarTeclat);
         });
+
         this.events.once('destroy', () => {
             eventBus.off('perfil:local', this.rebrePerfil);
             eventBus.off('zona:actual', this.rebreZona);
+            eventBus.off('zones:ocupacio', this.rebreOcupacio);
+            eventBus.off('teclat:bloquejar', this.bloquejarTeclat);
         });
 
     }
