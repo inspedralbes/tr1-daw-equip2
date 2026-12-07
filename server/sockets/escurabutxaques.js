@@ -8,7 +8,8 @@
 const crypto = require('crypto');
 const EVENTOS = require('../../shared/eventos');
 const { jugadores } = require('./jugadores');
-const { obtenirSaldo, desarSaldo, oblidarSaldo } = require('./saldo');
+const { ajustarSaldo } = require('./saldo');
+const { errors } = require('../../db');
 
 // Els mateixos símbols que pinta el client (PhaserCanvas.vue).
 const SIMBOLS = ['🍒', '🍋', '🔔', '⭐', '🍇', '7️⃣'];
@@ -53,7 +54,7 @@ function apostaValida(aposta) {
 }
 
 function configurarEscurabutxaques(io, socket) {
-  socket.on(EVENTOS.TIRAR_ESCURABUTXAQUES, (datos, responder) => {
+  socket.on(EVENTOS.TIRAR_ESCURABUTXAQUES, async (datos, responder) => {
     const responderTirada =
       typeof responder === 'function' ? responder : () => {};
 
@@ -86,28 +87,38 @@ function configurarEscurabutxaques(io, socket) {
       return responderTirada({ ok: false, error: 'La màquina encara gira.' });
     }
 
-    const saldo = obtenirSaldo(socket.id);
-
-    if (datos.aposta > saldo) {
-      return responderTirada({ ok: false, error: 'No tens prou fitxes.' });
-    }
-
-    // La tirada: es resta l'aposta, es genera el resultat i se suma el premi.
+    // Es marca abans d'anar a la BD: així dues peticions alhora no poden fer dues tirades.
     ultimaTirada.set(socket.id, ara);
+    const usuariId = socket.data.usuari.id;
 
-    const rodets = generarRodets();
-    const premi = calcularPremi(rodets, datos.aposta);
-    const saldoNou = saldo - datos.aposta + premi;
+    try {
+      // 1. Es resta l'aposta. Si no n'hi ha prou, la BD no canvia res i dona SaldoInsuficient.
+      let saldoNou = await ajustarSaldo(usuariId, -datos.aposta);
 
-    desarSaldo(socket.id, saldoNou);
-    // Amb MIG-07: desar també la partida i l'aposta a la BD (taules partides i apostes).
+      // 2. El resultat i, si n'hi ha, el premi.
+      const rodets = generarRodets();
+      const premi = calcularPremi(rodets, datos.aposta);
 
-    responderTirada({ ok: true, rodets, premi, saldo: saldoNou });
+      if (premi > 0) {
+        saldoNou = await ajustarSaldo(usuariId, premi);
+      }
+
+      responderTirada({ ok: true, rodets, premi, saldo: saldoNou });
+    } catch (error) {
+      // Si no s'ha pogut tirar, es pot tornar a provar de seguida (p. ex. amb una aposta més petita).
+      ultimaTirada.delete(socket.id);
+
+      if (error instanceof errors.SaldoInsuficient) {
+        return responderTirada({ ok: false, error: 'No tens prou fitxes.' });
+      }
+
+      console.error('Error a la tirada de l\'escurabutxaques:', error);
+      responderTirada({ ok: false, error: 'No s\'ha pogut fer la tirada. Torna-ho a provar.' });
+    }
   });
 
   socket.on('disconnect', () => {
     ultimaTirada.delete(socket.id);
-    oblidarSaldo(socket.id);
   });
 }
 

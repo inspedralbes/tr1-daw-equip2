@@ -1,27 +1,18 @@
-// Saldo de fitxes de cada jugador (MIG-08). El fan servir els jocs (escurabutxaques i, més endavant, la ruleta).
+// Saldo de fitxes de cada jugador (MIG-08). És el del seu compte, a la BD (usuaris.saldo):
+// es conserva entre sessions i el comparteixen tots els jocs.
 //
-// De moment es guarda en memòria, per socket, i cada jugador comença amb 1000 fitxes:
-// les mateixes que dona el login simulat del client (JAN-08).
-// Quan hi hagi l'autenticació (MIG-07), aquestes funcions llegiran i desaran usuaris.saldo a la BD,
-// i la resta del codi no haurà de canviar.
-const SALDO_INICIAL = 1000;
+// El compte de cada socket el posa el middleware d'autenticació (MIG-07): socket.data.usuari.id.
+const { usuaris } = require('../../db');
 
-const saldos = new Map();
-
-function obtenirSaldo(socketId) {
-  if (!saldos.has(socketId)) {
-    saldos.set(socketId, SALDO_INICIAL);
-  }
-  return saldos.get(socketId);
+async function obtenirSaldo(usuariId) {
+  const usuari = await usuaris.cercarPerId(usuariId);
+  return usuari ? usuari.saldo : 0;
 }
 
-function desarSaldo(socketId, saldo) {
-  saldos.set(socketId, saldo);
+// Suma (delta > 0) o resta (delta < 0) fitxes de manera atòmica i retorna el saldo nou.
+// Si no n'hi ha prou, llança db/errors SaldoInsuficient i no canvia res (JOR-02).
+function ajustarSaldo(usuariId, delta) {
+  return usuaris.ajustarSaldo(usuariId, delta);
 }
 
-// En desconnectar-se: sense BD, el saldo es perd (amb MIG-07 ja serà a usuaris.saldo).
-function oblidarSaldo(socketId) {
-  saldos.delete(socketId);
-}
-
-module.exports = { SALDO_INICIAL, obtenirSaldo, desarSaldo, oblidarSaldo };
+module.exports = { obtenirSaldo, ajustarSaldo };
