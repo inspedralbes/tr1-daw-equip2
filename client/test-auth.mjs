@@ -21,14 +21,15 @@ function comprovar(condicio, descripcio) {
 
 // Fa una petició a l'API i retorna { estat, dades }.
 async function api(ruta, { metode = 'GET', cos, token, cosCru } = {}) {
-    const capcaleres = {}
-    if (cos !== undefined || cosCru !== undefined) capcaleres['Content-Type'] = 'application/json'
-    if (token) capcaleres.Authorization = `Bearer ${token}`
-    const resposta = await fetch(`${URL_SERVIDOR}${ruta}`, {
-        method: metode,
-        headers: capcaleres,
-        body: cosCru ?? (cos !== undefined ? JSON.stringify(cos) : undefined)
-    })
+    const opcions = { method: metode, headers: {} }
+    if (token) opcions.headers.Authorization = `Bearer ${token}`
+    // El cos només s'afegeix si n'hi ha: una petició GET no en pot portar.
+    const text = cosCru ?? (cos !== undefined ? JSON.stringify(cos) : undefined)
+    if (text !== undefined) {
+        opcions.headers['Content-Type'] = 'application/json'
+        opcions.body = text
+    }
+    const resposta = await fetch(`${URL_SERVIDOR}${ruta}`, opcions)
     return { estat: resposta.status, dades: await resposta.json().catch(() => ({})) }
 }
 
