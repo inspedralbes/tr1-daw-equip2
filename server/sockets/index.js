@@ -8,9 +8,14 @@ const { configurarMovimiento } = require('./movimiento');
 const { configurarChat } = require('./chat');
 // Escurabutxaques: el resultat el decideix el servidor (MIG-08).
 const { configurarEscurabutxaques } = require('./escurabutxaques');
+// Només es connecta qui ha iniciat sessió (MIG-07).
+const { configurarAutenticacio } = require('./autenticacio');
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
+
+    // Primer de tot: cap socket es connecta sense un token vàlid.
+    configurarAutenticacio(io);
 
     // Configuramos los eventos relacionados con el movimiento.
     configurarMovimiento(io);
