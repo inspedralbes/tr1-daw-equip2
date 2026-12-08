@@ -103,6 +103,23 @@ export class CasinoScene extends Phaser.Scene {
         // Activem les col·lisions entre el jugador i els obstacles
         this.physics.add.collider(this.jugador, this.obstacles);
 
+        // Llegim les màquines escurabutxaques del mapa
+        this.maquines = [];
+
+        const capaInteractius = map.getObjectLayer('interactives');
+
+        capaInteractius.objects.forEach((obj) => {
+            const props = this.obtenirPropietats(obj);
+
+            if (props.tipus === 'slot') {
+                this.maquines.push({
+                    nom: obj.name,
+                    x: obj.x,
+                    y: obj.y
+                });
+            }
+        });
+
         // Limitem la camera a les dimensions del mapa
         this.cameras.main.setBounds(
             0, 0, map.widthInPixels, map.heightInPixels
@@ -114,6 +131,9 @@ export class CasinoScene extends Phaser.Scene {
         // Configurem els controls del teclat
         this.cursors = this.input.keyboard.createCursorKeys();
         this.teclesWASD = this.input.keyboard.addKeys('W,A,S,D');
+        // Tecla per jugar Escurabutxaques
+        this.teclaE = this.input.keyboard.addKey('E');
+
 
         // Creem les animacions del jugador
 
@@ -170,14 +190,27 @@ export class CasinoScene extends Phaser.Scene {
         this.bloquejarTeclat = (bloquejar) => {
             this.input.keyboard.enabled = !bloquejar;
             if (bloquejar) {
-                this.input.keyboard.disableGlobalCapture(); // deixa passar W, A, S, D, fletxes i espai
-                this.input.keyboard.resetKeys(); // que cap tecla es quedi "premuda"
+                this.input.keyboard.disableGlobalCapture();
+                this.input.keyboard.resetKeys();
             } else {
                 this.input.keyboard.enableGlobalCapture();
             }
         };
 
         eventBus.on('teclat:bloquejar', this.bloquejarTeclat);
+
+        // Creem el text d'interacció
+        this.textInteraccio = this.add.text(0, 0, 'Prem E',
+            { fontSize: '13px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' }).setOrigin(0.5);
+
+        this.textInteraccio.setVisible(false);
+
+        // Escoltem els canvis dels controls del jugador
+        this.rebreControls = (estat) => {
+            this.bloquejarControls(estat);
+        };
+
+        eventBus.on('controls:bloquejar', this.rebreControls);
 
         eventBus.emit('preparat');
 
@@ -188,6 +221,7 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('zones:ocupacio', this.rebreOcupacio);
             eventBus.off('teclat:bloquejar', this.bloquejarTeclat);
             eventBus.off('jugador:corregir-posicio', this.rebreCorreccio);
+            eventBus.off('controls:bloquejar', this.rebreControls);
         });
 
         this.events.once('destroy', () => {
@@ -196,10 +230,20 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('zones:ocupacio', this.rebreOcupacio);
             eventBus.off('teclat:bloquejar', this.bloquejarTeclat);
             eventBus.off('jugador:corregir-posicio', this.rebreCorreccio);
+            eventBus.off('controls:bloquejar', this.rebreControls);
         });
 
+
     }
-    // Creem les animacions en les quatre direccions
+    //Obtenim les propietats dels objectes de Tiled
+    obtenirPropietats(obj) {
+        const resultat = {};
+        (obj.properties || []).forEach((p) => {resultat[p.name] = p.value;
+        });
+        return resultat;
+    }
+
+    //Creem les animacions en les quatre direccions
     crearAnimacions() {
     const dirs = [
         { clau: 'caminar-avall', start: 16, end: 23 },
@@ -217,15 +261,26 @@ export class CasinoScene extends Phaser.Scene {
             });
         });
     }
+    // Comprovem si el jugador està a prop d'una màquina
+    comprovarProximitat() {
+        this.textInteraccio.setVisible(false);
 
-    // Obtenim les propietats dels objectes de Tiled
-    obtenirPropietats(obj) {
-        const resultat = {};
-        (obj.properties || []).forEach((p) => {
-            resultat[p.name] = p.value;
-        });
-        return resultat;
+        for (const maquina of this.maquines) {
+            const distancia = Phaser.Math.Distance.Between(
+                this.jugador.x, this.jugador.y, maquina.x, maquina.y
+            );
 
+            if (distancia <= 48) {
+                this.textInteraccio.setPosition(maquina.x, maquina.y - 30);
+                this.textInteraccio.setVisible(true);
+
+                if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
+                    eventBus.emit('slot:obrir', maquina.nom);
+                }
+
+                break;
+            }
+        }
     }
 
     // Ressaltem la zona on es troba el jugador.
@@ -234,9 +289,7 @@ export class CasinoScene extends Phaser.Scene {
             const zona = this.zones[nom];
             zona.rectangle.setVisible(nom === nomZona);
             zona.etiqueta.setVisible(nom === nomZona);
-
         }
-
     }
 
     // Actualitzem l'ocupació de les zones.
@@ -256,7 +309,16 @@ export class CasinoScene extends Phaser.Scene {
         }
     }
 
-    
+    // Activem o desactivem els controls del jugador
+    bloquejarControls(bloquejat) {
+        this.input.keyboard.enabled = !bloquejat;
+        if (bloquejat && this.jugador) {
+            this.input.keyboard.resetKeys();
+            this.jugador.setVelocity(0, 0);
+            this.jugador.anims.stop();
+            this.jugador.setFrame(this.frameQuiets[this.direccio]);
+        }
+    }
     update() {
         // Comprovem que el jugador existeix
         if (!this.jugador) return;
@@ -297,6 +359,8 @@ export class CasinoScene extends Phaser.Scene {
         this.etiqueta.setPosition(this.jugador.x, this.jugador.y - 30);
 
         this.multijugador.actualitzar();
-        
+
+        this.comprovarProximitat();
+
     }
 }
