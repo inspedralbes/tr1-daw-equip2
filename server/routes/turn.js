@@ -1,17 +1,25 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
+const { requereixSessio } = require('../config/auth');
 
 // Generem les credencials temporals del servidor de TURN
 function generarCredencials(nom) {
     const secret = process.env.TURN_SECRET;
-    const host = process.env.TURN_HOST;
+    const host = process.env.TURN_HOST || 'g2.daw.inspedralbes.cat';
 
-    if (!secret || !host) {
-        throw new Error('Falta la configuració del servidor TURN');
+    // En local, si no tenim el secret TURN, retornem només STUN.
+    if (!secret) {
+        return {
+            iceServers: [
+                {
+                    urls: `stun:${host}:3478`
+                }
+            ]
+        };
     }
 
-    const caducitat = Math.floor(Date.now() / 1000) + 3600;
+    const caducitat = Math.floor(Date.now() / 1000) + 86400;
     const username = `${caducitat}:${nom}`;
     const credential = crypto.createHmac('sha1', secret)
         .update(username)
@@ -36,14 +44,9 @@ function generarCredencials(nom) {
 }
 // GET/api/turn-credentials
 // Li retornem les credencials temporals del servidor TURN.
-router.get('/turn-credentials', (req, res) => {
-    if (!req.user || !req.user.nombre) {
-        return res.status(401).json({
-            error: 'Sessió necessària'
-        });
-    }
+router.get('/turn-credentials', requereixSessio,(req, res) => {
     try {
-        const credencials = generarCredencials(req.user.nombre);
+        const credencials = generarCredencials(req.usuari.nom);
         res.status(200).json(credencials);
     } catch {
         res.status(500).json({
