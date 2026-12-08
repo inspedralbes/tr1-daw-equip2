@@ -1,15 +1,19 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
 import PanelPresencia from '@/components/casino/PanelPresencia.vue'
 import ContadorFichas from '@/components/casino/ContadorFichas.vue'
-import { iniciarSimulacion } from '@/services/simulacionZonas' // ⚠️ PROVISIONAL hasta MIG-05
+// import { iniciarSimulacion } from '@/services/simulacionZonas' // ⚠️ PROVISIONAL hasta MIG-05
 import { actualizarEstado } from '@/services/socket'
+import { useVideoZona } from '@/composables/useVideoZona'
+import PanelVideo from '@/components/casino/PanelVideo.vue'
+import PanelChat from '@/components/casino/PanelChat.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
+const { local, remots, dins, error, sortir } = useVideoZona()
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
@@ -32,6 +36,7 @@ async function sortirCasino() {
 
 // ⚠️ PROVISIONAL: datos simulados de zonas y fichas, solo en desarrollo (npm run dev).
 // import.meta.env.DEV es false en el build de producción, así que allí no se ejecuta nunca.
+/*
 let pararSimulacion = null
 onMounted(() => {
   if (import.meta.env.DEV) pararSimulacion = iniciarSimulacion()
@@ -39,6 +44,7 @@ onMounted(() => {
 onUnmounted(() => {
   pararSimulacion?.()
 })
+  */
 </script>
 
 <template>
@@ -55,12 +61,31 @@ onUnmounted(() => {
       {{ errorSalida }}
     </p>
 
-    <div class="casino__cos">
-      <div class="casino__game" aria-label="Espai del casino">
-        <PhaserCanvas />
-      </div>
-      <PanelPresencia class="casino__panel" />
+ <div class="casino__cos">
+  <div>
+    <div class="casino__game" aria-label="Espai del casino">
+      <PhaserCanvas />
     </div>
+
+    <PanelVideo
+      v-if="dins"
+      :local="local"
+      :remots="remots"
+      class="casino__video"
+      @sortir="sortir"
+    />
+
+    <p v-if="error" role="alert">
+      {{ error }}
+    </p>
+    </div>
+
+    <!-- Columna derecha: quién hay y el chat (JAN-07) -->
+    <div class="casino__lateral">
+      <PanelPresencia class="casino__panel" />
+      <PanelChat />
+    </div>
+  </div>
   </div>
 </template>
 
@@ -68,6 +93,10 @@ onUnmounted(() => {
 .casino {
   max-width: 1280px;
   margin: 0 auto;
+}
+
+.casino__video {
+  margin-top: var(--space-4);
 }
 
 .casino__toolbar {
@@ -119,8 +148,14 @@ onUnmounted(() => {
   height: auto;
 }
 
+.casino__lateral {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .casino__panel {
-  max-height: 80vh;
+  max-height: 40vh;
   overflow-y: auto;
 }
 </style>

@@ -4,9 +4,18 @@ const registrarSenyalitzacio = require('../../senyalitzacio-webrtc');
 
 // Importamos la configuración del movimiento de jugadores.
 const { configurarMovimiento } = require('./movimiento');
+// Xat general i de taula (MIG-06).
+const { configurarChat } = require('./chat');
+// Escurabutxaques: el resultat el decideix el servidor (MIG-08).
+const { configurarEscurabutxaques } = require('./escurabutxaques');
+// Només es connecta qui ha iniciat sessió (MIG-07).
+const { configurarAutenticacio } = require('./autenticacio');
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
+
+    // Primer de tot: cap socket es connecta sense un token vàlid.
+    configurarAutenticacio(io);
 
     // Configuramos los eventos relacionados con el movimiento.
     configurarMovimiento(io);
@@ -19,6 +28,8 @@ function configurarSockets(io) {
         // Delegamos la gestión del jugador a su propio módulo.
         configurarJugadores(io, socket);
         registrarSenyalitzacio(io, socket);
+        configurarChat(io, socket);
+        configurarEscurabutxaques(io, socket);
     });
 }
 

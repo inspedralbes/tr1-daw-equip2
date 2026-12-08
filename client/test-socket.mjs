@@ -1,7 +1,6 @@
 import { io } from 'socket.io-client'
 import EVENTOS from './src/services/eventos.js'
-
-const URL_SERVIDOR = 'http://localhost:3000'
+import { URL_SERVIDOR, crearCompte } from './test-comptes.mjs'
 
 // Espera un evento y devuelve los datos recibidos.
 function esperarEvento(socket, evento) {
@@ -47,9 +46,13 @@ function registrarJugador(socket, datos) {
 }
 
 async function probarSocket() {
-    const jugador1 = io(URL_SERVIDOR, { autoConnect: false })
-    const jugador2 = io(URL_SERVIDOR, { autoConnect: false })
-    const jugador3 = io(URL_SERVIDOR, { autoConnect: false })
+    // Des de MIG-07 cada jugador necessita un compte. El nom del jugador és el del compte.
+    // El jugador 3 fa servir el compte del 1: és com intentar entrar dues vegades amb el mateix nom.
+    const compte1 = await crearCompte('Miguel')
+    const compte2 = await crearCompte('Ana')
+    const jugador1 = io(URL_SERVIDOR, { autoConnect: false, auth: { token: compte1.token } })
+    const jugador2 = io(URL_SERVIDOR, { autoConnect: false, auth: { token: compte2.token } })
+    const jugador3 = io(URL_SERVIDOR, { autoConnect: false, auth: { token: compte1.token } })
 
     try {
         console.log('--- PRUEBA DE SOCKET.IO ---')
