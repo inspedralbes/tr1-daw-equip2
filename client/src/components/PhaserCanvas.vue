@@ -5,7 +5,8 @@ import { CasinoScene } from '../game/CasinoScene'
 import { useSesionStore } from '@/stores/sesion';
 import { useJugadoresStore } from '@/stores/jugadores';
 import { eventBus } from '../services/eventBus.js';
-import { actualizarPosicion } from '../services/socket.js';
+import { actualizarPosicion, tirarEscurabutxaques  } from '../services/socket.js';
+
 
 // Obtenim les dades de la sessió del jugador
 const sesion = useSesionStore();
@@ -26,8 +27,15 @@ const girant = ref(false);
 // Símbols disponibles de la màquina
 const simbols = ['🍒', '🍋', '🔔', '⭐', '🍇', '7️⃣'];
 let interval = null;
-let temporitzador = null;
 
+// Guardem l'aposta del jugador
+const aposta = ref(10);
+
+// Guardem el premi retornat pel servidor
+const premi = ref(null);
+
+// Guardem els errors de la tirada
+const errorTirada = ref('');
 
 // Enviem el perfil de jugador a Phaser
 function actualitzarPerfil() {
@@ -54,6 +62,8 @@ function enviarJugadors() {
 // Guardem la màquina seleccionada
 function obrirMaquina(nom) {
     maquinaActiva.value = nom;
+    premi.value = null;
+    errorTirada.value = ''
     eventBus.emit('controls:bloquejar', true);
 
 }
@@ -68,23 +78,46 @@ function tancarMaquina() {
 }
 
 // Iniciem la tirada de la màquina
-function tirar() {
+async function tirar() {
     if (girant.value) return;
 
     girant.value = true;
-
+    premi.value = null;
+    errorTirada.value = '';
     interval = setInterval(() => {
         for (let i = 0; i < rodets.value.length; i++) {
             rodets.value[i] = simbols[Math.floor(Math.random() * simbols.length)];
         }
     }, 100);
 
-    temporitzador = setTimeout(() => {
+    try {
+        const [resposta] = await Promise.all([
+            tirarEscurabutxaques(maquinaActiva.value, aposta.value),
+            new Promise((resolve) => {
+                setTimeout(resolve, 2000);
+            })
+        ]);
+        if (!resposta.ok) {
+            errorTirada.value = resposta.error;
+            return;
+        }
+
+        // Mostrem el resultat decidit pel servidor
+        rodets.value = resposta.rodets;
+        premi.value = resposta.premi;
+
+        // Actualitzem el saldo del jugador
+        sesion.actualitzarSaldo(resposta.saldo);
+
+    } catch {
+        errorTirada.value = 'No s’ha pogut confirmar la tirada. Comprova el saldo.';
+
+    } finally {
         clearInterval(interval);
+
         interval = null;
-        temporitzador = null;
         girant.value = false;
-    }, 2000);
+    }
 }
 // Enviem la zona actual del jugador a Phaser.
 function enviarZona() {
@@ -162,7 +195,6 @@ onUnmounted(() => {
 
     //Netegem els temporitzadors de la màquina
     clearInterval(interval);
-    clearTimeout(temporitzador);
 
     if (game) {
         game.destroy(true)
@@ -178,13 +210,32 @@ onUnmounted(() => {
     <div class="modal-contingut">
         <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
 
+        <p>Saldo: {{ sesion.saldo }} fitxes</p>
+
+        <label for="aposta">Aposta: </label>
+        <input
+            id="aposta"
+            v-model.number="aposta"
+            type="number"
+            min="1"
+            max="100"
+            step="1"
+            :disabled="girant"
+        />
         <div class="rodets">
             <div v-for="(simbol, index) in rodets" :key="index" class="rodet">
                 {{ simbol }}
             </div>
         </div>
+        <p v-if="premi !== null">
+            Premi: {{ premi }} fitxes
+        </p>
 
-        <button @click="tirar" :disabled="girant">Tirar</button>
+        <p v-if="errorTirada" class="error-tirada">
+            {{ errorTirada }}
+        </p>
+
+        <button @click="tirar" :disabled="girant || !Number.isInteger(aposta) || aposta < 1 || aposta > 100">Tirar</button>
         <button @click="tancarMaquina" :disabled="girant">Tancar</button>    </div>
   </div>
 </template>
@@ -223,5 +274,12 @@ onUnmounted(() => {
     justify-content: center;
     font-size: 40px;
 }
+.modal-contingut input {
+    width: 70px;
+    padding: 5px;
+}
 
+.error-tirada {
+    color: #ff6b6b;
+}
 </style>

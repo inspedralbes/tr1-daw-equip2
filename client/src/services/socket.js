@@ -116,6 +116,14 @@ export function enviarMensaje(canal, texto) {
   return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
 }
 
+// Enviem la tirada al servidor i esperem el resultat (RIC-07).
+export function tirarEscurabutxaques(maquina, aposta) {
+    return emitirConRespuesta(EVENTOS.TIRAR_ESCURABUTXAQUES, {
+        maquina,
+        aposta
+    })
+}
+
 let ultimaPosicion = null
 let temporizadorMovimiento = null
 let ultimaPosicionValida = null

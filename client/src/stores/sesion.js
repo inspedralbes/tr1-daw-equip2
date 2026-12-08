@@ -61,6 +61,11 @@ export const useSesionStore = defineStore('sesion', () => {
     guardarToken(nuevoToken)
   }
 
+  // Actualitzem el saldo amb el valor retornat pel servidor.
+  function actualitzarSaldo(nouSaldo) {
+      saldo.value = nouSaldo
+  }
+
   // Las dos lanzan el error (con el mensaje ya traducido) para que el formulario lo enseñe.
   async function registrarse(datos) {
     const { token: nuevo, usuari } = await auth.registrar(datos)
@@ -162,6 +167,7 @@ export const useSesionStore = defineStore('sesion', () => {
     haEntrado,
     registrarse,
     iniciarSesion,
+    actualitzarSaldo,
     restaurarSesion,
     cerrarSesion,
     entrar,
