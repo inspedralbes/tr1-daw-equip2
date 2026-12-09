@@ -10,4 +10,4 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 # i engega el servidor amb nodemon. --legacy-watch fa servir polling perquè, a Windows,
 # els canvis dels fitxers muntats no arriben al contenidor com a esdeveniments.
 # El fitxer d'entrada és server/server.js: si canvia de lloc, s'ha de canviar aquí i a server.prod.Dockerfile.
-CMD ["sh", "-c", "npm install --no-audit --no-fund && exec npx nodemon --legacy-watch --ignore client/ --ignore doc/ --ignore docker/ --ignore taiga/ server/server.js"]
+CMD ["sh", "-c", "npm install --no-audit --no-fund && exec npx nodemon --legacy-watch --ignore client/ --ignore doc/ --ignore docker/ --ignore taiga/ --ignore uploads/ server/server.js"]
