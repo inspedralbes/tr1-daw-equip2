@@ -359,6 +359,8 @@ Les posa el Nginx del servidor a totes les respostes ([`deploy/nginx/casinoplaza
 
 A més, Nginx ja no diu quina versió és (`server_tokens off`) i amaga que el backend és Express (`X-Powered-By`).
 
+**Revisat amb una eina en línia** (09/12, v0.3.1): [Mozilla Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=g2.daw.inspedralbes.cat) dona una **A+** (115/100, 12 de 12 proves superades). Per tornar-ho a comprovar, n'hi ha prou amb obrir l'enllaç.
+
 ### La CSP
 
 ```text
@@ -397,4 +399,4 @@ Revisió del 09/12: es van mirar **tots els commits de totes les branques** (141
 | HUG-06 | Fet: HTTPS des del 30/11 (v0.1.0) i la càmera provada des d'un altre ordinador el 02/12 |
 | HUG-07 | Fet: coturn a producció des del 02/12 (v0.2.1), provat amb les dades del mòbil (relay per UDP i per TLS). Vegeu [Servidor TURN](#servidor-turn-hug-07). Les credencials temporals les fa en Ricardo (RIC-13) |
 | HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
-| HUG-09 | Fet a `dev` el 09/12: capçaleres de seguretat i CSP provada amb Chrome, límit de pujada coherent i cap secret a l'historial ([Seguretat](#seguretat-hug-09)). Falta passar-ho per una eina en línia quan arribi a producció |
+| HUG-09 | Fet: a producció des de la v0.3.1 (09/12). Capçaleres de seguretat i CSP, límit de pujada coherent i cap secret a l'historial. Mozilla Observatory: **A+** ([Seguretat](#seguretat-hug-09)) |
