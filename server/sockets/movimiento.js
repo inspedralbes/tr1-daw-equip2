@@ -120,32 +120,6 @@ function limpiarProximidadBar(io, jugador) {
   jugadoresCercaBar.delete(jugador.id);
 }
 
-<<<<<<< HEAD
-// Mantiene al jugador en la sala de la mesa de ruleta que le corresponde.
-function actualizarSalaRuleta(socket, jugador) {
-  // Averiguamos si el jugador ya estaba dentro de alguna mesa.
-  const mesaAnterior = MESAS_RULETA.find(mesa =>
-    socket.rooms.has(mesa.id)
-  );
-
-  // Calculamos la mesa más cercana usando la posición del servidor.
-  const mesaActual = obtenerMesaRuleta(jugador.x, jugador.y);
-
-  // Si estaba en una mesa diferente, abandonamos esa sala.
-  if (mesaAnterior && mesaAnterior.id !== mesaActual) {
-    socket.leave(mesaAnterior.id);
-  }
-
-  // Si ya estaba dentro de una mesa y se acerca a otra,
-  // cambiamos automáticamente a la nueva.
-  if (mesaAnterior && mesaActual && mesaAnterior.id !== mesaActual) {
-    socket.join(mesaActual.id);
-  }
-
-  // Si se aleja de la mesa, sale de su sala.
-  if (mesaAnterior && !mesaActual) {
-    socket.leave(mesaAnterior.id);
-=======
 // Mantiene al jugador en la sala de la mesa de ruleta que tiene al lado:
 // entra al acercarse a una mesa (y recibe el estado de la ronda), cambia si
 // pasa a la otra y sale al alejarse. El panel no tiene que pedir nada.
@@ -166,8 +140,8 @@ function actualizarSalaRuleta(io, socket, jugador) {
   if (mesaActual) {
     entrarEnMesa(io, socket, mesaActual).catch(error => {
       console.error('Error entrando en la ruleta:', error);
+      salirDeMesa(socket, mesaActual);
     });
->>>>>>> origin/dev
   }
 }
 
@@ -193,10 +167,7 @@ function actualizarPosicion(jugador, datos, ahora, io) {
 
   // Actualizamos también la sala de ruleta según su nueva posición.
   actualizarSalaRuleta(
-<<<<<<< HEAD
-=======
     io,
->>>>>>> origin/dev
     io.sockets.sockets.get(jugador.id),
     jugador
   );
@@ -224,18 +195,13 @@ function configurarMovimiento(io) {
       if (datos && datos.estado === 'lobby') {
         const jugador = jugadores.get(socket.id);
 
-      if (jugador) {
-        limpiarProximidadBar(io, jugador);
-      }
-
-      // Abandonamos cualquier mesa de ruleta al volver al lobby.
-      for (const mesa of MESAS_RULETA) {
-        socket.leave(mesa.id);
-      }
+        if (jugador) {
+          limpiarProximidadBar(io, jugador);
+        }
 
         // Abandonamos cualquier mesa de ruleta al volver al lobby.
         for (const mesa of MESAS_RULETA) {
-          socket.leave(mesa.id);
+          if (socket.rooms.has(mesa.id)) salirDeMesa(socket, mesa.id);
         }
 
         posicionesPendientes.delete(socket.id);

@@ -145,10 +145,6 @@ onUnmounted(() => {
       <PhaserCanvas />
     </div>
 
-<<<<<<< HEAD
-    <PanelRuleta />
-
-=======
     <!-- Esquerra: fitxes i botons, qui hi ha, els avisos i com es juga -->
     <div class="casino__esquerra">
       <div class="casino__barra">
@@ -187,8 +183,6 @@ onUnmounted(() => {
       </p>
     </div>
 
-    <!-- Dalt al mig: la videotrucada, petita. El jugador sempre va al centre, així no el tapa -->
->>>>>>> origin/dev
     <PanelVideo
       v-if="dins"
       :local="local"

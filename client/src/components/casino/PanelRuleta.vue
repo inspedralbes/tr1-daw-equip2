@@ -1,370 +1,103 @@
 <script setup>
-<<<<<<< HEAD
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { eventBus } from '@/services/eventBus.js'
-import { entrarMesaRuleta, apostarRuleta } from '@/services/socket'
-=======
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useRuletaStore } from '@/stores/ruleta'
->>>>>>> origin/dev
 import { useSesionStore } from '@/stores/sesion'
+import { apostar, sentarse } from '@/services/ruleta'
+import { eventBus } from '@/services/eventBus'
+import {
+  NUMEROS,
+  OPCIONS_APOSTA,
+  TIPOS,
+  IMPORTES,
+  APUESTA_MAXIMA,
+  colorDe,
+  describir,
+  validar,
+} from '@/data/ruleta'
 
-<<<<<<< HEAD
-=======
-// Panel de apuestas de la ruleta (JAN-09). Sale al entrar en la zona 'roulette';
-// la ronda empieza cuando te acercas a una de las mesas (MIG-09).
 const ruleta = useRuletaStore()
->>>>>>> origin/dev
 const sesion = useSesionStore()
+const TIPUS_EXTERNS = ['color', 'paritat', 'meitat', 'dotzena', 'columna']
 
-// Estado que recibimos del servidor.
-const visible = ref(false)
-const cargando = ref(false)
-const apostando = ref(false)
-const error = ref('')
-const mesaId = ref('')
-const estadoMesa = ref(null)
-const resultado = ref(null)
-
-// Datos del formulario de apuestas.
-const tipo = ref('color')
-const valor = ref('rojo')
-const cantidad = ref(1)
-
-// Actualizamos el reloj para mostrar la cuenta atrás.
-const ahora = ref(Date.now())
-let intervalo = null;
-
-// Opciones disponibles para cada tipo de apuesta.
-const opcionesNumero = Array.from({ length: 37 }, (_, i) => ({
-    valor: i,
-    etiqueta: String(i)
-}))
-
-const opcionesPorTipo = {
-    numero: opcionesNumero,
-    color: [
-        { valor: 'rojo', etiqueta: 'Rojo' },
-        { valor: 'negro', etiqueta: 'Negro' }
-    ],
-    paridad: [
-        { valor: 'par', etiqueta: 'Par' },
-        { valor: 'impar', etiqueta: 'Impar' }
-    ],
-    mitad: [
-        { valor: 'bajo', etiqueta: '1 - 18' },
-        { valor: 'alto', etiqueta: '19 - 36' }
-    ],
-    docena: [
-        { valor: 1, etiqueta: 'Primera docena' },
-        { valor: 2, etiqueta: 'Segunda docena' },
-        { valor: 3, etiqueta: 'Tercera docena' }
-    ],
-    columna: [
-        { valor: 1, etiqueta: 'Primera columna' },
-        { valor: 2, etiqueta: 'Segunda columna' },
-        { valor: 3, etiqueta: 'Tercera columna' }
-    ]
-}
-
-// Obtenemos las opciones correspondientes al tipo seleccionado.
-const opcionesValor = computed(() => {
-    return opcionesPorTipo[tipo.value] || []
-})
-
-// Calculamos los segundos que quedan para cerrar las apuestas.
-const segundosRestantes = computed(() => {
-    if (!estadoMesa.value) return 0
-
-    return Math.max(
-        0,
-        Math.ceil((estadoMesa.value.cierre - ahora.value) / 1000)
-    )
-})
-
-// Solo permitimos apostar mientras la ronda está abierta.
-const puedeApostar = computed(() => {
-    return estadoMesa.value?.estado === 'apostant' &&
-        segundosRestantes.value > 0 &&
-        !apostando.value
-})
-
-// Cuando cambiamos el tipo de apuesta, seleccionamos su primer valor.
-watch(tipo, (nuevoTipo) => {
-    valor.value = opcionesPorTipo[nuevoTipo][0].valor
-})
-
-// Entramos en la mesa cuando Phaser detecta la tecla E.
-async function abrirRuleta() {
-    if (visible.value || cargando.value) return
-
-    visible.value = true
-    cargando.value = true
-    error.value = ''
-    resultado.value = null
-
-    // Evitamos que el jugador se mueva mientras utiliza la ruleta.
-    eventBus.emit('controls:bloquear', true)
-
-    try {
-        const respuesta = await entrarMesaRuleta()
-
-        if (!respuesta?.ok) {
-            throw new Error(respuesta?.error || 'No se ha podido entrar en la ruleta.')
-        }
-
-        mesaId.value = respuesta.mesaId
-    } catch (e) {
-        error.value = e.message
-        eventBus.emit('controls:bloquear', false)
-    } finally {
-        cargando.value = false
-    }
-}
-
-// Recibimos el estado compartido de la mesa.
-function recibirEstado(estado) {
-    estadoMesa.value = estado
-
-<<<<<<< HEAD
-    if (estado.mesaId) {
-        mesaId.value = estado.mesaId
-    }
-
-    // Al comenzar otra ronda, quitamos el resultado anterior.
-    if (estado.estado === 'apostant') {
-        resultado.value = null
-    }
-}
-
-// Recibimos el resultado de nuestra mesa y actualizamos los premios.
-function recibirResultado(datos) {
-    // Ignoramos resultados de otras mesas.
-    if (datos.mesaId !== mesaId.value) return
-
-    resultado.value = datos
-
-    // Buscamos nuestras apuestas para actualizar el saldo si hemos ganado.
-    for (const apuesta of datos.apuestas) {
-        if (
-            Number(apuesta.usuarioId) === Number(sesion.usuarioId) &&
-            apuesta.pagoCorrecto &&
-            apuesta.saldo !== undefined
-        ) {
-            sesion.actualitzarSaldo(apuesta.saldo)
-        }
-    }
-}
-
-// Enviamos una apuesta al servidor.
-async function realizarApuesta() {
-    error.value = ''
-
-    if (!puedeApostar.value) return
-
-    const apuesta = {
-        tipo: tipo.value,
-        valor: valor.value,
-        cantidad: Number(cantidad.value)
-    }
-
-    // Los valores de número, docena y columna deben ser números.
-    if (['numero', 'docena', 'columna'].includes(apuesta.tipo)) {
-        apuesta.valor = Number(apuesta.valor)
-    }
-
-    apostando.value = true
-
-    try {
-        const respuesta = await apostarRuleta(apuesta)
-
-        if (!respuesta?.ok) {
-            throw new Error(respuesta?.error || 'No se ha podido realizar la apuesta.')
-        }
-
-        // Actualizamos el saldo de la cuenta con el valor del servidor.
-        sesion.actualitzarSaldo(respuesta.saldo)
-
-    } catch (e) {
-        error.value = e.message
-    } finally {
-        apostando.value = false
-    }
-}
-
-// Cerramos el panel y devolvemos el control al jugador.
-function cerrarPanel() {
-    visible.value = false
-    error.value = ''
-    eventBus.emit('controls:bloquear', false)
-}
-
+let aixecar = () => {}
 onMounted(() => {
-    eventBus.on('ruleta:abrir', abrirRuleta)
-    eventBus.on('ruleta:estado', recibirEstado)
-    eventBus.on('ruleta:resultado', recibirResultado)
-
-    intervalo = setInterval(() => {
-        ahora.value = Date.now()
-    }, 250)
+  aixecar = sentarse((missatge) => {
+    error.value = missatge
+  })
 })
-
 onUnmounted(() => {
-    eventBus.off('ruleta:abrir', abrirRuleta)
-    eventBus.off('ruleta:estado', recibirEstado)
-    eventBus.off('ruleta:resultado', recibirResultado)
-
-    clearInterval(intervalo)
-    eventBus.emit('controls:bloquear', false)
+  aixecar()
+  eventBus.emit('teclat:bloquejar', false)
 })
-</script>
 
-<template>
-    <section v-if="visible" class="ruleta">
-        <header class="ruleta__cabecera">
-            <div>
-                <h2>Ruleta europea</h2>
-                <p>Mesa: {{ mesaId || 'Conectando...' }}</p>
-            </div>
+const ara = ref(Date.now())
+const rellotge = setInterval(() => {
+  ara.value = Date.now()
+}, 250)
+onUnmounted(() => clearInterval(rellotge))
 
-            <button
-                type="button"
-                class="ruleta__cerrar"
-                @click="cerrarPanel"
-            >
-                Cerrar
-            </button>
-        </header>
+const segons = computed(() => {
+  const fi = ruleta.estado?.fiFase ?? 0
+  return Math.max(0, Math.ceil((fi - ara.value) / 1000))
+})
 
-        <p v-if="cargando">
-            Conectando con la mesa...
-        </p>
+const TEXT_FASE = {
+  apostes: 'Apostes obertes',
+  girant: 'La ruleta gira…',
+  resultat: 'Resultat',
+}
 
-        <template v-else>
-            <p v-if="estadoMesa?.estado === 'apostant'">
-                <strong>¡Hagan sus apuestas!</strong>
-                Tiempo restante: {{ segundosRestantes }} segundos.
-            </p>
+const seleccio = ref(null)
+const quantitat = ref(10)
+const enviant = ref(false)
+const error = ref('')
 
-            <p v-else-if="estadoMesa?.estado === 'girant'">
-                La ruleta está girando...
-            </p>
+watch(() => ruleta.estado, (estat) => {
+  if (estat) error.value = ''
+})
 
-            <p v-else-if="estadoMesa?.estado === 'resolta'">
-                Ronda finalizada.
-            </p>
+function triar(tipus, valor) {
+  seleccio.value = { tipus, valor }
+  error.value = ''
+}
 
-            <div v-if="estadoMesa" class="ruleta__apuestas">
-                <h3>Apuestas de la mesa</h3>
+function esTriada(tipus, valor) {
+  return seleccio.value?.tipus === tipus && seleccio.value?.valor === valor
+}
 
-                <p v-if="estadoMesa.apuestas.length === 0">
-                    Todavía no hay apuestas.
-                </p>
+const errorAposta = computed(() => {
+  if (!seleccio.value) return 'Tria a què vols apostar.'
+  return validar({ ...seleccio.value, quantitat: quantitat.value }, sesion.saldo)
+})
 
-                <ul v-else>
-                    <li
-                        v-for="(apuesta, indice) in estadoMesa.apuestas"
-                        :key="indice"
-                    >
-                        {{ apuesta.tipo }}:
-                        {{ apuesta.valor }}
-                        — {{ apuesta.cantidad }} fichas
-                    </li>
-                </ul>
-            </div>
+async function enviar() {
+  if (enviant.value || errorAposta.value || !ruleta.puedoApostar) return
 
-            <div v-if="resultado" class="ruleta__resultado">
-                <h3>Resultado de la ronda</h3>
+  enviant.value = true
+  error.value = ''
+  try {
+    const resposta = await apostar({ ...seleccio.value, quantitat: quantitat.value })
+    if (!resposta.ok) error.value = resposta.error
+  } finally {
+    enviant.value = false
+  }
+}
 
-                <p>
-                    Número ganador:
-                    <strong>{{ resultado.numero }}</strong>
-                    ({{ resultado.color }})
-                </p>
-
-                <ul>
-                    <li
-                        v-for="(apuesta, indice) in resultado.apuestas"
-                        :key="indice"
-                    >
-                        {{ apuesta.jugador }}:
-                        {{ apuesta.premio }} fichas de premio
-                        <span v-if="!apuesta.pagoCorrecto">
-                            (pendiente de pago)
-                        </span>
-                    </li>
-                </ul>
-            </div>
-
-            <div class="ruleta__formulario">
-                <h3>Realizar apuesta</h3>
-
-                <label>
-                    Tipo de apuesta
-                    <select v-model="tipo">
-                        <option value="numero">Número</option>
-                        <option value="color">Color</option>
-                        <option value="paridad">Par o impar</option>
-                        <option value="mitad">Bajo o alto</option>
-                        <option value="docena">Docena</option>
-                        <option value="columna">Columna</option>
-                    </select>
-                </label>
-
-                <label>
-                    Selecciona tu apuesta
-                    <select v-model="valor">
-                        <option
-                            v-for="opcion in opcionesValor"
-                            :key="opcion.etiqueta"
-                            :value="opcion.valor"
-                        >
-                            {{ opcion.etiqueta }}
-                        </option>
-                    </select>
-                </label>
-
-                <label>
-                    Cantidad de fichas
-                    <input
-                        v-model.number="cantidad"
-                        type="number"
-                        min="1"
-                        max="100"
-                    />
-                </label>
-
-                <p>Tu saldo: {{ sesion.saldo }} fichas</p>
-
-                <button
-                    type="button"
-                    :disabled="!puedeApostar"
-                    @click="realizarApuesta"
-                >
-                    {{ apostando ? 'Procesando...' : 'Apostar' }}
-                </button>
-            </div>
-        </template>
-
-        <p v-if="error" class="ruleta__error" role="alert">
-            {{ error }}
-        </p>
-    </section>
-=======
-// ── Lo que se ve de la ronda ──
-const apuestasMesa = computed(() => ruleta.estado?.apostes ?? [])
-const miTotal = computed(() => ruleta.totalDe(sesion.usuarioId)) // el servidor apunta por cuenta
-const resultado = computed(() => (ruleta.fase === 'resultat' ? ruleta.estado.resultat : null))
-const mio = computed(() =>
+const bloquejarTeclat = (si) => eventBus.emit('teclat:bloquejar', si)
+const apostesTaula = computed(() => ruleta.estado?.apostes ?? [])
+const totalMeu = computed(() => ruleta.totalDe(sesion.usuarioId))
+const resultat = computed(() => (ruleta.fase === 'resultat' ? ruleta.estado.resultat : null))
+const resultatMeu = computed(() =>
   ruleta.miResultado?.ronda === ruleta.estado?.ronda ? ruleta.miResultado : null,
 )
 
-// Cada número al seu lloc del tapet, com a la taula de veritat: el 0 a l'esquerra
-// i després columnes de tres (3, 2, 1 de dalt a baix; 6, 5, 4...)
-function posicio(n) {
-  if (n === 0) return { gridColumn: 1, gridRow: '1 / 4' }
-  return { gridColumn: Math.ceil(n / 3) + 1, gridRow: 3 - ((n - 1) % 3) }
+function posicioNumero(numero) {
+  if (numero === 0) return { gridColumn: 1, gridRow: '1 / 4' }
+  return {
+    gridColumn: Math.ceil(numero / 3) + 1,
+    gridRow: 3 - ((numero - 1) % 3),
+  }
 }
 </script>
 
@@ -373,177 +106,143 @@ function posicio(n) {
     <header class="ruleta__cap">
       <h2 id="titol-ruleta" class="ruleta__titol">
         <span class="ruleta__nom">Ruleta</span>
-        <span v-if="ruleta.estado" class="ruleta__ronda">ronda {{ ruleta.estado.ronda }}</span>
+        <span v-if="ruleta.estado" class="ruleta__ronda">Ronda {{ ruleta.estado.ronda }}</span>
       </h2>
-      <!-- aria-live solo en el cambio de fase: la cuenta atrás no se lee cada segundo -->
       <p v-if="ruleta.fase" class="ruleta__fase" :class="`ruleta__fase--${ruleta.fase}`">
-        <span aria-live="polite">{{ TEXTO_FASE[ruleta.fase] }}</span>
+        <span aria-live="polite">{{ TEXT_FASE[ruleta.fase] }}</span>
         <span
           v-if="ruleta.fase === 'apostes'"
           class="ruleta__segons"
-          :class="{ 'ruleta__segons--poc': segundos <= 5 }"
-        >{{ segundos }} s</span>
+          :class="{ 'ruleta__segons--poc': segons <= 5 }"
+        >{{ segons }} s</span>
       </p>
     </header>
 
-    <!-- El servidor et posa a la taula quan hi ets a prop (MIG-09) -->
     <p v-if="!ruleta.estado" class="buit">Apropa't a una de les taules per jugar.</p>
 
     <template v-else>
-      <!-- El marcador: la roda gira mentre corre la bola i després surt el número -->
       <div class="marcador">
         <span class="roda" :class="{ 'roda--gira': ruleta.fase === 'girant' }" aria-hidden="true"></span>
-
-        <div v-if="resultado" class="resultat" role="status">
+        <div v-if="resultat" class="resultat" role="status">
           <p class="resultat__numero">
-            <span class="casella" :class="`num--${resultado.color}`">{{ resultado.numero }}</span>
-            <span class="resultat__color">{{ resultado.color }}</span>
+            <span class="casella" :class="`num--${resultat.color}`">{{ resultat.numero }}</span>
+            <span class="resultat__color">{{ resultat.color }}</span>
           </p>
           <p class="resultat__saldo">Saldo: {{ sesion.saldo.toLocaleString('ca') }} 🪙</p>
-          <p v-if="mio && mio.premio > 0" class="resultat__meu resultat__meu--guany">
-            Has guanyat {{ mio.premio.toLocaleString('ca') }} fitxes!
+          <p v-if="resultatMeu && resultatMeu.premio > 0" class="resultat__meu resultat__meu--guany">
+            Has guanyat {{ resultatMeu.premio.toLocaleString('ca') }} fitxes!
           </p>
-          <p v-else-if="mio" class="resultat__meu resultat__meu--perdua">
-            Has perdut {{ mio.apostado.toLocaleString('ca') }} fitxes.
+          <p v-else-if="resultatMeu" class="resultat__meu resultat__meu--perdua">
+            Has perdut {{ resultatMeu.apostado.toLocaleString('ca') }} fitxes.
           </p>
         </div>
         <p v-else-if="ruleta.fase === 'girant'" class="marcador__text">No va més!</p>
         <p v-else class="marcador__text">Fes la teva aposta</p>
       </div>
 
-      <!-- Formulario de apuesta: se bloquea entero fuera de la fase de apuestas -->
       <form class="aposta" @submit.prevent="enviar">
-        <fieldset :disabled="!ruleta.puedoApostar || enviando" class="aposta__camps">
+        <fieldset :disabled="!ruleta.puedoApostar || enviant" class="aposta__camps">
           <legend class="sr-only">La teva aposta</legend>
-
-          <!-- El tapet: el 0 a l'esquerra i els números en columnes de tres -->
           <div class="numeros" role="group" aria-label="Número">
             <button
-              v-for="n in NUMEROS"
-              :key="n"
+              v-for="numero in NUMEROS"
+              :key="numero"
               type="button"
               class="numero"
-              :class="`num--${colorDe(n)}`"
-              :style="posicio(n)"
-              :aria-pressed="esElegida('numero', n)"
-              :aria-label="`Número ${n}`"
-              @click="elegir('numero', n)"
+              :class="`num--${colorDe(numero)}`"
+              :style="posicioNumero(numero)"
+              :aria-pressed="esTriada('numero', numero)"
+              :aria-label="`Número ${numero}`"
+              @click="triar('numero', numero)"
             >
-              {{ n }}
+              {{ numero }}
             </button>
           </div>
 
-          <!-- A sota, les apostes de fora: color i parell o senar -->
-          <div class="aposta__grup" role="group" aria-label="Color i parell o senar">
-            <button
-              type="button"
-              class="opcio opcio--vermell"
-              :aria-pressed="esElegida('color', 'vermell')"
-              @click="elegir('color', 'vermell')"
+          <div class="apostes-externes">
+            <div
+              v-for="tipus in TIPUS_EXTERNS"
+              :key="tipus"
+              class="aposta__grup"
+              :class="`aposta__grup--${tipus}`"
+              role="group"
+              :aria-label="TIPOS[tipus].nombre"
             >
-              Vermell
-            </button>
-            <button
-              type="button"
-              class="opcio opcio--negre"
-              :aria-pressed="esElegida('color', 'negre')"
-              @click="elegir('color', 'negre')"
-            >
-              Negre
-            </button>
-            <button
-              type="button"
-              class="opcio"
-              :aria-pressed="esElegida('paritat', 'parell')"
-              @click="elegir('paritat', 'parell')"
-            >
-              Parell
-            </button>
-            <button
-              type="button"
-              class="opcio"
-              :aria-pressed="esElegida('paritat', 'senar')"
-              @click="elegir('paritat', 'senar')"
-            >
-              Senar
-            </button>
+              <button
+                v-for="opcio in OPCIONS_APOSTA[tipus]"
+                :key="opcio.valor"
+                type="button"
+                class="opcio"
+                :class="{
+                  'opcio--vermell': tipus === 'color' && opcio.valor === 'vermell',
+                  'opcio--negre': tipus === 'color' && opcio.valor === 'negre',
+                }"
+                :aria-pressed="esTriada(tipus, opcio.valor)"
+                @click="triar(tipus, opcio.valor)"
+              >
+                {{ opcio.etiqueta }}
+              </button>
+            </div>
           </div>
 
-          <!-- L'import: fitxes de pòquer (o escrit) i apostar -->
           <div class="aposta__import" role="group" aria-label="Fitxes">
             <button
-              v-for="importe in IMPORTES"
-              :key="importe"
+              v-for="fitxaValor in IMPORTES"
+              :key="fitxaValor"
               type="button"
               class="fitxa"
-              :aria-pressed="cantidad === importe"
-              @click="cantidad = importe"
+              :aria-pressed="quantitat === fitxaValor"
+              @click="quantitat = fitxaValor"
             >
-              {{ importe }}
+              {{ fitxaValor }}
             </button>
             <label class="sr-only" for="ruleta-import">Fitxes a apostar</label>
             <input
               id="ruleta-import"
-              v-model.number="cantidad"
+              v-model.number="quantitat"
               class="aposta__input"
               type="number"
               min="1"
               :max="APUESTA_MAXIMA"
-              @focus="bloquearTeclado(true)"
-              @blur="bloquearTeclado(false)"
+              @focus="bloquejarTeclat(true)"
+              @blur="bloquejarTeclat(false)"
               @keydown.esc="$event.target.blur()"
-            />
+            >
           </div>
 
-          <BaseButton type="submit" class="aposta__enviar" :disabled="!!errorApuesta">
-            {{
-              seleccion
-                ? `Aposta ${cantidad} a ${describir(seleccion).toLowerCase()}`
-                : 'Tria una aposta'
-            }}
+          <BaseButton type="submit" class="aposta__enviar" :disabled="!!errorAposta">
+            {{ seleccio ? `Aposta ${quantitat} a ${describir(seleccio).toLowerCase()}` : 'Tria una aposta' }}
           </BaseButton>
         </fieldset>
         <p v-if="error" class="aposta__error" role="alert">{{ error }}</p>
-        <p v-else-if="ruleta.puedoApostar && seleccion && errorApuesta" class="aposta__avis">
-          {{ errorApuesta }}
+        <p v-else-if="ruleta.puedoApostar && seleccio && errorAposta" class="aposta__avis">
+          {{ errorAposta }}
         </p>
       </form>
 
-      <!-- Apuestas de la mesa (las mías y las de los demás) -->
       <h3 class="subtitol">
         Apostes de la taula
-        <span v-if="miTotal" class="subtitol__meu">· tu: {{ miTotal }} 🪙</span>
+        <span v-if="totalMeu" class="subtitol__meu">· tu: {{ totalMeu }} 🪙</span>
       </h3>
-      <ul v-if="apuestasMesa.length" class="apostes">
+      <ul v-if="apostesTaula.length" class="apostes">
         <li
-          v-for="(a, i) in apuestasMesa"
-          :key="i"
+          v-for="(aposta, index) in apostesTaula"
+          :key="index"
           class="aposta-fila"
-          :class="{ 'aposta-fila--meva': a.jugadorId === sesion.usuarioId }"
+          :class="{ 'aposta-fila--meva': aposta.jugadorId === sesion.usuarioId }"
         >
-          <span class="aposta-fila__nom" :style="{ color: a.color }">{{ a.nombre }}</span>
-          <span>{{ describir(a) }}</span>
-          <span class="aposta-fila__import">{{ a.quantitat }} 🪙</span>
+          <span class="aposta-fila__nom" :style="{ color: aposta.color }">{{ aposta.nombre }}</span>
+          <span>{{ describir(aposta) }}</span>
+          <span class="aposta-fila__import">{{ aposta.quantitat }} 🪙</span>
         </li>
       </ul>
       <p v-else class="buit">Ningú no ha apostat encara.</p>
     </template>
   </section>
->>>>>>> origin/dev
 </template>
 
 <style scoped>
-/* La taula: el mateix tapet que el blackjack (verd, cantell de fusta i filet daurat),
-   però rectangular, com les taules de ruleta */
 .ruleta {
-<<<<<<< HEAD
-    margin-top: 16px;
-    padding: 20px;
-    color: var(--color-text, #ffffff);
-    background: #17251e;
-    border: 2px solid var(--color-gold, #d4a017);
-    border-radius: 12px;
-=======
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -558,31 +257,24 @@ function posicio(n) {
     0 0 0 6px var(--color-gold-dark),
     inset 0 0 40px rgba(0, 0, 0, 0.45),
     0 14px 34px rgba(0, 0, 0, 0.6);
->>>>>>> origin/dev
 }
 
-.ruleta__cabecera {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-<<<<<<< HEAD
-.ruleta__cabecera h2 {
-    margin: 0;
-}
-
-.ruleta__cabecera p {
-    margin: 5px 0;
-}
-
-.ruleta__cerrar {
-    padding: 8px 12px;
-=======
-.ruleta__titol {
+.ruleta__cap,
+.ruleta__titol,
+.ruleta__fase,
+.marcador,
+.resultat__numero {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+}
+
+.ruleta__cap {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ruleta__titol {
   gap: var(--space-2);
   margin: 0;
 }
@@ -597,16 +289,14 @@ function posicio(n) {
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
 }
 
-.ruleta__ronda {
+.ruleta__ronda,
+.resultat__saldo,
+.buit {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  font-weight: 600;
 }
 
-/* La fase, en una pastilla; el compte enrere en una fitxa daurada (vermella al final) */
 .ruleta__fase {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-1) var(--space-3);
@@ -615,34 +305,16 @@ function posicio(n) {
   border-radius: var(--radius-pill);
   font-size: var(--font-size-sm);
   font-weight: 700;
->>>>>>> origin/dev
 }
 
-.ruleta__apuestas,
-.ruleta__resultado,
-.ruleta__formulario {
-    margin-top: 16px;
-    padding: 14px;
-    background: #24382e;
-    border-radius: 8px;
+.ruleta__fase--apostes {
+  color: #4ade80;
 }
 
-.ruleta__formulario {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.ruleta__fase--girant {
+  color: var(--color-gold-light);
 }
 
-<<<<<<< HEAD
-.ruleta__formulario h3 {
-    margin: 0;
-}
-
-.ruleta__formulario label {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-=======
 .ruleta__segons {
   min-width: 2.6em;
   padding: 0 var(--space-2);
@@ -658,10 +330,7 @@ function posicio(n) {
   color: var(--color-text);
 }
 
-/* El marcador: la roda a l'esquerra i el que passa a la dreta */
 .marcador {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
   min-height: 72px;
   padding: var(--space-2) var(--space-3);
@@ -678,7 +347,6 @@ function posicio(n) {
   text-transform: uppercase;
 }
 
-/* La roda: 37 caselles (el 0 verd), el cantell de fusta i el botó del mig daurat */
 .roda {
   flex: none;
   width: 52px;
@@ -688,10 +356,7 @@ function posicio(n) {
     radial-gradient(circle, var(--color-gold-light) 0 12%, #2a1408 13% 30%, var(--color-gold-dark) 31% 34%, transparent 35%),
     conic-gradient(var(--color-felt-light) 0 9.73deg, transparent 9.73deg),
     repeating-conic-gradient(var(--color-red) 0 9.73deg, #111 9.73deg 19.46deg);
-  box-shadow:
-    0 0 0 3px #4a2412,
-    0 0 0 4px var(--color-gold-dark),
-    0 4px 10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 3px #4a2412, 0 0 0 4px var(--color-gold-dark), 0 4px 10px rgba(0, 0, 0, 0.5);
 }
 
 .roda--gira {
@@ -705,37 +370,16 @@ function posicio(n) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
->>>>>>> origin/dev
 }
 
-.ruleta__formulario select,
-.ruleta__formulario input,
-.ruleta__formulario button {
-    padding: 9px;
-    border-radius: 6px;
+.resultat p {
+  margin: 0;
 }
 
-<<<<<<< HEAD
-.ruleta__formulario button {
-    cursor: pointer;
-    font-weight: bold;
-}
-
-.ruleta__formulario button:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-}
-
-.ruleta__error {
-    color: #ff8585;
-=======
 .resultat__numero {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
 }
 
-/* El número que ha sortit, com una casella de la roda */
 .casella {
   display: grid;
   place-items: center;
@@ -756,12 +400,6 @@ function posicio(n) {
   text-transform: capitalize;
 }
 
-.resultat__saldo {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-/* Com al blackjack: guanyar en daurat i perdre en vermell */
 .resultat__meu {
   flex-basis: 100%;
   padding: var(--space-1) var(--space-2);
@@ -773,7 +411,6 @@ function posicio(n) {
 
 .resultat__meu--guany {
   background: var(--gradient-gold);
-  box-shadow: 0 0 16px rgba(246, 220, 139, 0.5);
   color: var(--color-text-on-gold);
 }
 
@@ -793,7 +430,6 @@ function posicio(n) {
   border: none;
 }
 
-/* Fora de la fase d'apostes: tot apagat */
 .aposta__camps:disabled {
   opacity: 0.55;
 }
@@ -802,7 +438,6 @@ function posicio(n) {
   cursor: not-allowed;
 }
 
-/* El tapet de números: 13 columnes (el 0 i 12 de tres) amb filets daurats */
 .numeros {
   display: grid;
   grid-template-columns: 1.3fr repeat(12, 1fr);
@@ -822,9 +457,7 @@ function posicio(n) {
   font-weight: 800;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
   cursor: pointer;
-  transition:
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .numero {
@@ -848,17 +481,24 @@ function posicio(n) {
   background: var(--color-felt-light);
 }
 
+.apostes-externes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
 .aposta__grup {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
 }
 
 .opcio {
-  padding: var(--space-2) 0;
+  min-width: 0;
+  padding: var(--space-2) 2px;
   background: rgba(0, 0, 0, 0.25);
   font-size: var(--font-size-sm);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 
@@ -870,15 +510,12 @@ function posicio(n) {
   background: #141414;
 }
 
-/* Triada: anell daurat que brilla i una mica més gran (no només el color) */
 .numero[aria-pressed='true'],
 .opcio[aria-pressed='true'] {
   position: relative;
   z-index: 1;
-  transform: scale(1.12);
-  box-shadow:
-    0 0 0 2px var(--color-gold-light),
-    0 0 12px rgba(246, 220, 139, 0.8);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--color-gold-light), 0 0 12px rgba(246, 220, 139, 0.8);
 }
 
 .aposta__import {
@@ -889,7 +526,6 @@ function posicio(n) {
   gap: var(--space-1);
 }
 
-/* Fitxes de pòquer, com les del blackjack i l'escurabutxaques */
 .fitxa {
   width: 36px;
   height: 36px;
@@ -904,21 +540,12 @@ function posicio(n) {
     radial-gradient(circle, var(--color-gold-light) 0 46%, var(--color-gold-dark) 47% 52%, transparent 53%),
     repeating-conic-gradient(#f4efe2 0 15deg, #1d5c3d 15deg 45deg);
   box-shadow: 0 0 0 2px #0b2a1c, 0 3px 6px rgba(0, 0, 0, 0.55);
-  transition:
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.fitxa:hover:not(:disabled) {
-  transform: translateY(-3px) rotate(-8deg);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .fitxa[aria-pressed='true'] {
   transform: translateY(-4px);
-  box-shadow:
-    0 0 0 2px var(--color-gold-light),
-    0 0 16px rgba(246, 220, 139, 0.7),
-    0 4px 8px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2px var(--color-gold-light), 0 0 16px rgba(246, 220, 139, 0.7);
 }
 
 .aposta__input {
@@ -947,7 +574,6 @@ function posicio(n) {
   color: var(--color-text-muted);
 }
 
-/* «Apostes de la taula», entre filets daurats, com el lema del blackjack */
 .subtitol {
   display: flex;
   align-items: center;
@@ -1015,58 +641,34 @@ function posicio(n) {
 
 .buit {
   margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
   text-align: center;
 }
 
 @keyframes girar {
-  to {
-    transform: rotate(1turn);
-  }
+  to { transform: rotate(1turn); }
 }
 
 @keyframes cartell {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: none; }
 }
 
-/* Pantalles baixes (portàtil): la taula més petita perquè es vegi el joc a sobre */
 @media (max-height: 820px) {
-  .ruleta {
-    gap: var(--space-2);
-  }
+  .ruleta { gap: var(--space-2); }
+  .marcador { min-height: 60px; }
+  .roda { width: 40px; height: 40px; }
+  .numeros { grid-template-rows: repeat(3, 24px); }
+  .apostes { max-height: 64px; }
+}
 
-  .marcador {
-    min-height: 60px;
-  }
-
-  .roda {
-    width: 40px;
-    height: 40px;
-  }
-
-  .numeros {
-    grid-template-rows: repeat(3, 24px);
-  }
-
-  .apostes {
-    max-height: 64px;
-  }
+@media (max-width: 520px) {
+  .numeros { grid-template-rows: repeat(3, 22px); }
+  .opcio { font-size: 0.65rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .roda--gira,
   .casella,
-  .resultat__meu {
-    animation: none;
-  }
->>>>>>> origin/dev
+  .resultat__meu { animation: none; }
 }
 </style>

@@ -40,10 +40,7 @@ function registrarEscuchas() {
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
   // Ruleta (MIG-09): recibimos los cambios y resultados de cada mesa.
-<<<<<<< HEAD
-=======
   // Los traduce services/ruleta.js al formato del store.
->>>>>>> origin/dev
   socket.on(EVENTOS.ESTADO_MESA_RULETA, (estado) => {
     eventBus.emit("ruleta:estado", estado)
   })

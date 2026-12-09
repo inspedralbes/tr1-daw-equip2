@@ -13,11 +13,8 @@ const {
 const { ruleta: dbRuleta, errors } = require('../../db');
 
 const DURACION_APUESTAS = 20000;
-<<<<<<< HEAD
-=======
 // Lo que gira la ruleta antes de decir el número (el panel y la animación lo necesitan).
 const DURACION_GIRO = 4000;
->>>>>>> origin/dev
 const APUESTA_MINIMA = 1;
 const APUESTA_MAXIMA = 100;
 
@@ -138,13 +135,6 @@ function generarResultado() {
 }
 
 // Envía las apuestas y el estado actual a todos los jugadores de la mesa.
-<<<<<<< HEAD
-function difundirEstado(io, ronda) {
-  io.to(ronda.mesaId).emit(EVENTOS.ESTADO_MESA_RULETA, {
-    mesaId: ronda.mesaId,
-    estado: ronda.estado,
-    cierre: ronda.cierre,
-=======
 // El número solo va cuando la ronda ya está resuelta (para quien llega en la pausa).
 function difundirEstado(io, ronda) {
   io.to(ronda.mesaId).emit(EVENTOS.ESTADO_MESA_RULETA, {
@@ -154,7 +144,6 @@ function difundirEstado(io, ronda) {
     cierre: ronda.cierre,
     numero: ronda.estado === 'resolta' ? ronda.numero : null,
     color: ronda.estado === 'resolta' ? ronda.color : null,
->>>>>>> origin/dev
     apuestas: ronda.apuestas.map(apuesta => ({
       usuarioId: apuesta.usuarioId,
       jugador: apuesta.jugador,
@@ -236,12 +225,9 @@ async function resolverRonda(io, mesaId) {
   ronda.estado = 'girant';
   difundirEstado(io, ronda);
 
-<<<<<<< HEAD
-=======
   // Dejamos girar la ruleta unos segundos antes de decir el número.
   await new Promise(resolver => setTimeout(resolver, DURACION_GIRO));
 
->>>>>>> origin/dev
   try {
     await dbRuleta.actualitzarEstatPartida(ronda.partidaId, 'girant');
   } catch (error) {
@@ -309,8 +295,6 @@ async function resolverRonda(io, mesaId) {
 
     ronda.temporizadorSiguiente = null;
 
-<<<<<<< HEAD
-=======
     // Si ya no queda nadie en la mesa, no abrimos otra ronda (así no se llenan
     // las partidas vacías). Empezará otra cuando alguien se acerque.
     if (!io.sockets.adapter.rooms.get(mesaId)?.size) {
@@ -318,20 +302,19 @@ async function resolverRonda(io, mesaId) {
       return;
     }
 
->>>>>>> origin/dev
     iniciarRonda(io, mesaId).catch(error => {
       console.error('Error iniciando otra ronda:', error);
     });
   }, 5000);
 }
 
-<<<<<<< HEAD
-=======
 // Mete al jugador en la sala de una mesa y le manda el estado de la ronda
 // (si no hay ninguna en marcha, empieza una).
 async function entrarEnMesa(io, socket, mesaId) {
   for (const mesa of MESAS_RULETA) {
-    if (mesa.id !== mesaId) socket.leave(mesa.id);
+    if (mesa.id !== mesaId && socket.rooms.has(mesa.id)) {
+      salirDeMesa(socket, mesa.id);
+    }
   }
 
   socket.join(mesaId);
@@ -347,7 +330,6 @@ function salirDeMesa(socket, mesaId) {
   socket.emit(EVENTOS.ESTADO_MESA_RULETA, { mesaId: null });
 }
 
->>>>>>> origin/dev
 // Registra los eventos de ruleta de la conexión actual.
 function configurarRuleta(io, socket) {
 
@@ -374,26 +356,12 @@ function configurarRuleta(io, socket) {
       });
     }
 
-<<<<<<< HEAD
-    for (const mesa of MESAS_RULETA) {
-      if (mesa.id !== mesaId) socket.leave(mesa.id);
-    }
-
-    socket.join(mesaId);
-
-    try {
-      const ronda = await iniciarRonda(io, mesaId);
-
-      responder({ ok: true, mesaId });
-      difundirEstado(io, ronda);
-=======
     try {
       await entrarEnMesa(io, socket, mesaId);
       responder({ ok: true, mesaId });
->>>>>>> origin/dev
     } catch (error) {
       console.error('Error entrando en la ruleta:', error);
-      socket.leave(mesaId);
+      salirDeMesa(socket, mesaId);
 
       responder({
         ok: false,
@@ -525,11 +493,8 @@ function configurarRuleta(io, socket) {
 
 module.exports = {
   configurarRuleta,
-<<<<<<< HEAD
-=======
   entrarEnMesa,
   salirDeMesa,
->>>>>>> origin/dev
   validarApuesta,
   calcularPremio,
   generarResultado
