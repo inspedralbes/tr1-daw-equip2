@@ -215,8 +215,8 @@ Per veure els últims desplegaments: `tail /var/log/casinoplaza-desplegaments.lo
 
 ## Base de dades a producció (HUG-08)
 
-- A producció només es munta [`docker/mysql/init/01-esquema.sql`](../docker/mysql/init/01-esquema.sql). El fitxer `02-dades-prova.sql` és només per a desenvolupament: té usuaris amb una contrasenya coneguda i no ha d'arribar mai al servidor.
-- MySQL executa l'esquema només el primer cop, quan el volum és buit. Si s'afegeix un altre fitxer d'esquema, s'ha d'afegir també al `docker-compose.prod.yml`, i al servidor s'aplica a mà, perquè la BD ja existeix.
+- A producció es munten l'esquema i les migracions: [`01-esquema.sql`](../docker/mysql/init/01-esquema.sql) i [`03-mig09-ruleta.sql`](../docker/mysql/init/03-mig09-ruleta.sql). El fitxer `02-dades-prova.sql` és només per a desenvolupament: té usuaris amb una contrasenya coneguda i no ha d'arribar mai al servidor.
+- MySQL executa aquests fitxers només el primer cop, quan el volum és buit. Si s'afegeix un altre fitxer d'esquema, s'ha d'afegir també al `docker-compose.prod.yml`, i al servidor s'aplica a mà, perquè la BD ja existeix (vegeu [Aplicar una migració](#aplicar-una-migració-a-producció)).
 - Les dades es guarden al volum `casinoplaza-prod_db_data` i es conserven entre desplegaments.
 
 ### Crear les taules a producció (un sol cop)
@@ -238,6 +238,27 @@ docker compose -f docker-compose.prod.yml exec db sh -c 'mysql -uroot -p"$MYSQL_
 ```
 
 Si la primera comprovació no surt 0, **no s'esborra el volum**: vol dir que ja hi ha dades, i l'esquema s'ha d'aplicar d'una altra manera.
+
+### Aplicar una migració a producció
+
+Quan arriba un fitxer nou (p. ex. `03-mig09-ruleta.sql`), la BD de producció ja existeix i MySQL no l'executa sol. S'aplica a mà just després del desplegament, amb una còpia abans. Les contrasenyes les llegeix el contenidor, no surten per pantalla:
+
+```bash
+cd /opt/casinoplaza
+
+# 1. còpia de seguretat de la bd
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' > /root/copia-abans-migracio-$(date +%Y%m%d-%H%M).sql
+
+# 2. mirar si ja està aplicada (cada migració diu quines columnes afegeix)
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SHOW COLUMNS FROM partides"'
+
+# 3. aplicar-la (només un cop: si es repeteix, MySQL diu que la columna ja existeix)
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < docker/mysql/init/03-mig09-ruleta.sql
+```
+
+| Migració | Aplicada a producció |
+|---|---|
+| `03-mig09-ruleta.sql` (ruleta per taules, MIG-09) | 09/12, amb la v0.4.0. Còpia d'abans: `/root/copia-abans-mig09-20261209-1847.sql` |
 
 ## Servidor TURN (HUG-07)
 
