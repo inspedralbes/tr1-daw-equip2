@@ -24,7 +24,12 @@ const EVENTOS = {
   // Tragaperras (MIG-08 al servidor, RIC-07 al cliente).
   TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
 
-  // Blackjack: el joc el porta el servidor (cartes, crupier i fitxes).
+  // Ruleta compartida por mesas (MIG-09).
+  ENTRAR_MESA_RULETA: 'entrarMesaRuleta',
+  ESTADO_MESA_RULETA: 'estadoMesaRuleta',
+  APOSTAR_RULETA: 'apostarRuleta',
+  RESULTADO_RULETA: 'resultadoRuleta',
+  // Blackjack (gestionado por el servidor).
   REPARTIR_BLACKJACK: 'repartirBlackjack',
   DEMANAR_CARTA_BLACKJACK: 'demanarCartaBlackjack',
   PLANTARSE_BLACKJACK: 'plantarseBlackjack',

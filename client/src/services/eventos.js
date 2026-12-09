@@ -13,14 +13,16 @@ const EVENTOS = Object.freeze({
   MENSAJE_CHAT: 'missatgeXat',
   // Escurabutxaques (RIC-07 en el cliente, MIG-08 en el servidor). Igual que en shared/eventos.js
   TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
-  // Blackjack (el joc el porta el servidor). Igual que en shared/eventos.js
+  // Ruleta compartida (MIG-09).
+  ENTRAR_MESA_RULETA: 'entrarMesaRuleta',
+  ESTADO_MESA_RULETA: 'estadoMesaRuleta',
+  APOSTAR_RULETA: 'apostarRuleta',
+  RESULTADO_RULETA: 'resultadoRuleta',
+  // Blackjack (gestionado por el servidor).
   REPARTIR_BLACKJACK: 'repartirBlackjack',
   DEMANAR_CARTA_BLACKJACK: 'demanarCartaBlackjack',
   PLANTARSE_BLACKJACK: 'plantarseBlackjack',
   DOBLAR_BLACKJACK: 'doblarBlackjack',
-  // Ruleta (JAN-09). ⚠️ Nombres PROPUESTOS a Miguel para MIG-09: confirmar con shared/eventos.js
-  APOSTAR_RULETA: 'apostarRuleta',
-  ESTAT_RULETA: 'estatRuleta',
 })
 
 export default EVENTOS
