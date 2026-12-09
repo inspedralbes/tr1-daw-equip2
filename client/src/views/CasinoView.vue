@@ -16,6 +16,7 @@ import { useAvisosCasino } from '@/composables/useAvisosCasino'
 import { useSesionStore } from '@/stores/sesion'
 import { useJugadoresStore } from '@/stores/jugadores'
 import PanelRuleta from '@/components/casino/PanelRuleta.vue'
+import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
@@ -144,7 +145,7 @@ onUnmounted(() => {
       <PhaserCanvas />
     </div>
 
-    <!-- Esquerra: fitxes i botons, qui hi ha i com es juga -->
+    <!-- Esquerra: fitxes i botons, qui hi ha, els avisos i com es juga -->
     <div class="casino__esquerra">
       <div class="casino__barra">
         <ContadorFichas />
@@ -171,6 +172,9 @@ onUnmounted(() => {
       <p v-if="error" class="casino__error" role="alert">{{ error }}</p>
 
       <PanelPresencia class="casino__presents" />
+
+      <!-- Avisos (JAN-11): sota els presents, on no tapen el joc ni el vídeo -->
+      <ZonaAvisos lateral />
 
       <p class="casino__ajuda">
         <span><kbd>←↑↓→</kbd> o <kbd>WASD</kbd> moure't</span>
@@ -202,7 +206,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* Escenari: el joc a tota la pantalla i tres columnes de panells a sobre.
-   esquerra: fitxes i presents · mig: lliure (vídeo a dalt) · dreta: xat */
+   esquerra: fitxes, presents i avisos · mig: lliure (vídeo a dalt) · dreta: xat */
 .casino {
   position: relative;
   flex: 1;

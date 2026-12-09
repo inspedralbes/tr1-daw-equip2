@@ -1,14 +1,19 @@
 <script setup>
 import { useAvisosStore } from '@/stores/avisos'
 
-// Pinta los avisos del store (JAN-11). Va una sola vez, en App.vue: así sirve en todas las vistas.
+// Pinta los avisos del store (JAN-11). App.vue lo pone en todas las vistas, arriba en el centro, menos en el
+// casino: allí lo pone CasinoView en la columna de la izquierda, debajo de Presents (lateral), donde no tapa el juego.
+defineProps({
+  // lateral: dentro de la columna izquierda del casino y de su ancho, en vez de flotar arriba en el centro
+  lateral: { type: Boolean, default: false },
+})
 const avisos = useAvisosStore()
 </script>
 
 <template>
   <!-- role="status" + aria-live="polite": el lector de pantalla lee cada aviso nuevo
        sin interrumpir lo que esté diciendo. -->
-  <div class="avisos" role="status" aria-live="polite">
+  <div class="avisos" :class="{ 'avisos--lateral': lateral }" role="status" aria-live="polite">
     <TransitionGroup name="avis">
       <div
         v-for="aviso in avisos.lista"
@@ -32,8 +37,7 @@ const avisos = useAvisosStore()
 </template>
 
 <style scoped>
-/* Arriba en el centro, debajo de la cabecera: ahí no hay botones (Sortir y las fichas
-   están a la derecha, el chat y el vídeo más abajo). */
+/* Fuera del casino: arriba en el centro, debajo de la cabecera. */
 .avisos {
   position: fixed;
   top: 4.5rem;
@@ -47,6 +51,29 @@ const avisos = useAvisosStore()
   transform: translateX(-50%);
   /* El contenedor no captura clics: si no, taparía lo que hay debajo aunque esté vacío. */
   pointer-events: none;
+}
+
+/* En el casino: en la columna izquierda, debajo de Presents, del ancho de la columna. En el centro de
+   arriba tapaban la videollamada y al jugador, que la cámara deja siempre en medio. */
+.avisos--lateral {
+  position: static;
+  flex: 0 0 auto;
+  align-items: stretch;
+  width: 100%;
+  transform: none;
+}
+
+/* Móvil: el casino va en columna y la izquierda se reparte entre las demás; un aviso dentro empujaría
+   el juego hacia abajo cada vez que sale. Ahí siguen flotando arriba en el centro. */
+@media (max-width: 900px) {
+  .avisos--lateral {
+    position: fixed;
+    top: 4.5rem;
+    left: 50%;
+    align-items: center;
+    width: min(380px, calc(100vw - 2 * var(--space-4)));
+    transform: translateX(-50%);
+  }
 }
 
 .avis {
@@ -116,6 +143,17 @@ const avisos = useAvisosStore()
 
 .avis-leave-to {
   opacity: 0;
+}
+
+/* En la columna izquierda entran desde la izquierda */
+.avisos--lateral .avis-enter-from {
+  transform: translateX(-12px);
+}
+
+@media (max-width: 900px) {
+  .avisos--lateral .avis-enter-from {
+    transform: translateY(-8px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

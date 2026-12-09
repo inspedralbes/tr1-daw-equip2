@@ -34,8 +34,9 @@ const route = useRoute()
       <RouterView />
     </main>
 
-    <!-- Avisos (JAN-11): fuera de <main> para que se vean en todas las vistas -->
-    <ZonaAvisos />
+    <!-- Avisos (JAN-11): fuera de <main> para que se vean en todas las vistas. En el casino van
+         en la columna de la izquierda, debajo de Presents: los pone CasinoView -->
+    <ZonaAvisos v-if="route.name !== 'casino'" />
   </div>
 </template>
 
