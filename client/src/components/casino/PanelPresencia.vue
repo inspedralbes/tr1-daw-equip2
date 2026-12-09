@@ -4,48 +4,68 @@ import { ZONAS, buscarZona } from '@/data/zonas'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useSesionStore } from '@/stores/sesion'
 import { useJugadoresOrdenados } from '@/composables/useJugadoresOrdenados'
+import { usePlegable } from '@/composables/usePlegable'
 
 const jugadores = useJugadoresStore()
 const sesion = useSesionStore()
 const listaOrdenada = useJugadoresOrdenados()
+
+// Se puede plegar para dejar más sitio (JAN-13).
+const { abierto, alternar } = usePlegable('presents')
 </script>
 
 <template>
   <aside class="panel" aria-labelledby="titol-presents">
+    <!-- El título es un botón: aria-expanded dice si está abierto, aria-controls qué abre -->
     <h2 id="titol-presents" class="panel__titol">
-      Presents <span class="panel__total">{{ jugadores.total }}</span>
+      <button
+        type="button"
+        class="boton-plegar"
+        :aria-expanded="abierto"
+        aria-controls="contingut-presents"
+        @click="alternar"
+      >
+        <span>
+          Presents
+          <span class="panel__total">{{ jugadores.total }}</span>
+        </span>
+        <span class="boton-plegar__flecha" aria-hidden="true">▾</span>
+      </button>
     </h2>
 
-    <!-- Resumen por zona: cuánta gente hay en cada sitio -->
-    <ul class="zones" aria-label="Gent per zona">
-      <li
-        v-for="zona in ZONAS"
-        :key="zona.id"
-        class="zona"
-        :class="{ 'zona--buida': !jugadores.porZona[zona.id] }"
-      >
-        <span aria-hidden="true">{{ zona.icono }}</span>
-        <span class="zona__nom">{{ zona.nombre }}</span>
-        <span class="zona__num">{{ jugadores.porZona[zona.id] ?? 0 }}</span>
-      </li>
-    </ul>
+    <!-- v-show (no v-if): al plegar solo se oculta, la lista no se vuelve a crear -->
+    <div v-show="abierto" id="contingut-presents" class="panel__contingut">
+      <!-- Resumen por zona: cuánta gente hay en cada sitio -->
+      <ul class="zones" aria-label="Gent per zona">
+        <li
+          v-for="zona in ZONAS"
+          :key="zona.id"
+          class="zona"
+          :class="{ 'zona--buida': !jugadores.porZona[zona.id] }"
+        >
+          <span aria-hidden="true">{{ zona.icono }}</span>
+          <span class="zona__nom">{{ zona.nombre }}</span>
+          <span class="zona__num">{{ jugadores.porZona[zona.id] ?? 0 }}</span>
+        </li>
+      </ul>
 
-    <TransitionGroup name="llista" tag="ul" class="llista" aria-live="polite">
-      <JugadorItem
-        v-for="jugador in listaOrdenada"
-        :key="jugador.id"
-        :jugador="jugador"
-        :es-yo="jugador.id === sesion.id"
-      >
-        <!-- Sustituimos la etiqueta de estado del lobby por la zona -->
-        <template #etiqueta>
-          <span class="etiqueta-zona" :class="{ 'etiqueta-zona--activa': jugador.zona }">
-            <span aria-hidden="true">{{ buscarZona(jugador.zona).icono }}</span>
-            {{ buscarZona(jugador.zona).nombre }}
-          </span>
-        </template>
-      </JugadorItem>
-    </TransitionGroup>
+      <TransitionGroup name="llista" tag="ul" class="llista" aria-live="polite">
+        <JugadorItem
+          v-for="jugador in listaOrdenada"
+          :key="jugador.id"
+          :jugador="jugador"
+          :es-yo="jugador.id === sesion.id"
+        >
+          <!-- Sustituimos la etiqueta de estado del lobby por la zona -->
+          <template #etiqueta>
+            <span class="etiqueta-zona" :class="{ 'etiqueta-zona--activa': jugador.zona }">
+              <span aria-hidden="true">{{ buscarZona(jugador.zona).icono }}</span>
+              {{ buscarZona(jugador.zona).nombre }}
+            </span>
+          </template>
+        </JugadorItem>
+      </TransitionGroup>
+    </div>
   </aside>
 </template>
 
@@ -66,11 +86,14 @@ const listaOrdenada = useJugadoresOrdenados()
 }
 
 .panel__titol {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   margin: 0;
   font-size: var(--font-size-md);
+}
+
+.panel__contingut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .panel__total {

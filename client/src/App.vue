@@ -1,14 +1,12 @@
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
 import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
+import AvisoConexion from '@/components/ui/AvisoConexion.vue'
+import { useSesionStore } from '@/stores/sesion'
 
-// Navegació temporal per moure's entre vistes mentre no hi ha el flux real (JAN-02 / JAN-03).
-const links = [
-  { to: { name: 'entrada' }, label: 'Entrada' },
-  { to: { name: 'lobby' }, label: 'Lobby' },
-  { to: { name: 'casino' }, label: 'Casino' },
-  { to: { name: 'resum' }, label: 'Resum' },
-]
+// JAN-13: ya no hace falta la navegación temporal (el flujo real lleva de una vista a otra
+// y el router no deja saltárselo). En su lugar, la cabecera dice con qué cuenta estás.
+const sesion = useSesionStore()
 </script>
 
 <template>
@@ -19,14 +17,15 @@ const links = [
         <span class="app-logo__text">CasinoPlaza</span>
         <span class="app-logo__pal app-logo__pal--vermell" aria-hidden="true">♦</span>
       </RouterLink>
-      <nav class="app-nav" aria-label="Navegació principal">
-        <RouterLink v-for="link in links" :key="link.label" :to="link.to" class="app-nav__link">
-          {{ link.label }}
-        </RouterLink>
-      </nav>
+      <p v-if="sesion.autenticado" class="app-usuari">
+        <span aria-hidden="true">👤</span> {{ sesion.nombre }}
+      </p>
     </header>
     <!-- Bombetes de rètol de casino que s'encenen en cadena (només decoració) -->
     <div class="app-llums" aria-hidden="true"></div>
+
+    <!-- Si se corta la conexión, se explica aquí (JAN-13) -->
+    <AvisoConexion />
 
     <main class="app-main">
       <RouterView />
@@ -103,36 +102,15 @@ const links = [
   transform: rotate(12deg) scale(1.15);
 }
 
-.app-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.app-nav__link {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid transparent;
+/* Amb quin compte estàs (JAN-13), com una insígnia daurada */
+.app-usuari {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--color-border-gold);
   border-radius: var(--radius-pill);
-  color: var(--color-text);
-  text-decoration: none;
-  font-weight: 600;
-  transition:
-    background var(--transition-fast),
-    border-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.app-nav__link:hover {
-  border-color: var(--color-border-gold);
+  background: rgba(0, 0, 0, 0.25);
   color: var(--color-gold-light);
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.app-nav__link.router-link-exact-active {
-  color: var(--color-text-on-gold);
-  background: var(--gradient-gold);
-  border-color: var(--color-gold-dark);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 14px rgba(246, 220, 139, 0.35);
+  font-weight: 600;
 }
 
 /* Fila de bombetes: dos colors que s'alternen, com un rètol de casino */
@@ -156,8 +134,8 @@ const links = [
 .app-main {
   flex: 1;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: var(--space-8) var(--space-4);
+  padding: var(--space-6) var(--space-4);
 }
 </style>

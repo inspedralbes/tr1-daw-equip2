@@ -7,6 +7,7 @@ import EVENTOS from './eventos'
 import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
+import { useConexionStore } from '@/stores/conexion'
 import { eventBus } from './eventBus.js'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
@@ -38,6 +39,13 @@ function registrarEscuchas() {
   // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
+
+  // Estado de la conexión (JAN-13): para explicar al jugador qué pasa si se corta.
+  // 'connect' y 'disconnect' son del socket; 'reconnect_attempt' es del gestor (socket.io).
+  const conexion = useConexionStore()
+  socket.on('connect', () => conexion.alConectar())
+  socket.on('disconnect', (motivo) => conexion.alDesconectar(motivo))
+  socket.io.on('reconnect_attempt', (numero) => conexion.alReintentar(numero))
 
 }
 
