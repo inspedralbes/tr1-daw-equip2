@@ -342,6 +342,54 @@ A la videotrucada de veritat, a `chrome://webrtc-internals` es veu si la connexi
 1. Primer, `turn:…:3478?transport=tcp` i `turns:…:5349`, que ja hi són. Normalment n'hi ha prou.
 2. Si l'institut només deixa sortir el 80 i el 443: TURN per TLS al **port 443**. El 443 ja és de Nginx, així que caldria un subdomini per al TURN (p. ex. `turn.g2.daw.inspedralbes.cat`) i el mòdul `stream` de Nginx amb `ssl_preread`, que reparteix el 443 segons el nom: el web cap a Nginx i el TURN cap a coturn. No està fet: només si la prova des de l'institut falla.
 
+## Seguretat (HUG-09)
+
+### Capçaleres
+
+Les posa el Nginx del servidor a totes les respostes ([`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf)), també a les d'error.
+
+| Capçalera | Per a què |
+|---|---|
+| `Strict-Transport-Security: max-age=31536000` | Durant un any, el navegador entra sempre per HTTPS i ja no prova mai l'HTTP |
+| `X-Content-Type-Options: nosniff` | El navegador fa servir el tipus que diu el servidor i no l'endevina (així un fitxer pujat no es pot executar com a script) |
+| `Referrer-Policy: strict-origin-when-cross-origin` | A les altres webs només els arriba el nostre domini, no la ruta |
+| `X-Frame-Options: DENY` i `frame-ancestors 'none'` | Ningú pot posar la web dins d'un *iframe* per enganyar l'usuari (*clickjacking*) |
+| `Permissions-Policy` | La càmera i el micròfon, només per a la pròpia web. La geolocalització, els pagaments i l'USB, per a ningú |
+| `Content-Security-Policy` | Què pot carregar la pàgina (vegeu més avall) |
+
+A més, Nginx ja no diu quina versió és (`server_tokens off`) i amaga que el backend és Express (`X-Powered-By`).
+
+### La CSP
+
+```text
+default-src 'self'; script-src 'self';
+style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;
+img-src 'self' data: blob:; media-src 'self' blob:;
+connect-src 'self' wss://g2.daw.inspedralbes.cat; worker-src 'self' blob:;
+object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+- **Només scripts del mateix servidor**, i cap script en línia ni `eval`: el build de Vite no en fa servir.
+- **Google Fonts:** els estils venen de `fonts.googleapis.com` i les fonts, de `fonts.gstatic.com`.
+- **Imatges `data:` i `blob:`:** les fan servir Phaser (les textures internes) i la previsualització de la foto de perfil.
+- **`wss:`** per al Socket.IO. La videotrucada (WebRTC) i el TURN no passen per la CSP.
+
+**Com es va provar (09/12):** el client compilat es va servir amb aquestes capçaleres i es va recórrer amb Chrome (amb [Playwright](https://playwright.dev/)): registre, foto de perfil (pujada i mostrada), càmera, lobby i casino amb el mapa de Phaser. Resultat: cap bloqueig de la CSP i cap error de JavaScript, i les dues fonts de Google carregades. Com a control, amb la mateixa CSP però sense `fonts.gstatic.com`, la prova va detectar 24 bloqueigs.
+
+**Si algú hi afegeix un recurs extern** (una imatge d'una altra web, una llibreria d'un CDN, un altre servei), la CSP el bloquejarà. A la consola del navegador surt «Refused to load…» amb la directiva. Cal afegir-ne l'origen a la directiva que toqui (`img-src`, `script-src`…) a `deploy/nginx/casinoplaza.conf`.
+
+### Mida de les pujades
+
+La foto de perfil pot ocupar com a molt **5 MB** (ho comprova el servidor, JOR-06). Nginx n'accepta fins a **6 MB** (`client_max_body_size`), perquè la petició porta l'embolcall del formulari a més de la imatge.
+
+### Secrets
+
+Revisió del 09/12: es van mirar **tots els commits de totes les branques** (141, també els del repositori antic) buscant fitxers `.env` reals, la carpeta `taiga/`, claus privades, tokens de GitHub, tokens JWT i contrasenyes o secrets amb valor. Només hi ha els valors d'exemple dels `.env.example` (`canvia-…`) i el secret fix que el compose de desenvolupament fa servir en local. **No s'ha filtrat cap secret**, així que no se n'ha hagut de canviar cap.
+
+- Els secrets de veritat només són al `.env` del servidor (`MYSQL_*`, `JWT_SECRET`, `TURN_SECRET`) i a GitHub (`DEPLOY_SSH_KEY`, als *secrets* d'Actions).
+- La clau privada del desplegament es va esborrar del servidor en posar-la a GitHub, i la que hi ha al servidor només pot executar l'script de desplegament.
+- Els usuaris de prova amb la contrasenya `Prova1234` són només de desenvolupament: a producció no hi arriben (HUG-08).
+
 ## Pròxims passos (sprint 2)
 
 | Història | Què |
@@ -349,4 +397,4 @@ A la videotrucada de veritat, a `chrome://webrtc-internals` es veu si la connexi
 | HUG-06 | Fet: HTTPS des del 30/11 (v0.1.0) i la càmera provada des d'un altre ordinador el 02/12 |
 | HUG-07 | Fet: coturn a producció des del 02/12 (v0.2.1), provat amb les dades del mòbil (relay per UDP i per TLS). Vegeu [Servidor TURN](#servidor-turn-hug-07). Les credencials temporals les fa en Ricardo (RIC-13) |
 | HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
-| HUG-09 | Capçaleres de seguretat a Nginx (HSTS, CSP…), límit de mida de les pujades i cap secret al repositori |
+| HUG-09 | Fet a `dev` el 09/12: capçaleres de seguretat i CSP provada amb Chrome, límit de pujada coherent i cap secret a l'historial ([Seguretat](#seguretat-hug-09)). Falta passar-ho per una eina en línia quan arribi a producció |
