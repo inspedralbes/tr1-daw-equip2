@@ -13,6 +13,11 @@ const EVENTOS = Object.freeze({
   MENSAJE_CHAT: 'missatgeXat',
   // Escurabutxaques (RIC-07 en el cliente, MIG-08 en el servidor). Igual que en shared/eventos.js
   TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
+  // Ruleta compartida (MIG-09).
+  ENTRAR_MESA_RULETA: 'entrarMesaRuleta',
+  ESTADO_MESA_RULETA: 'estadoMesaRuleta',
+  APOSTAR_RULETA: 'apostarRuleta',
+  RESULTADO_RULETA: 'resultadoRuleta',
 })
 
 export default EVENTOS

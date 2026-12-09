@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
 import PanelPresencia from '@/components/casino/PanelPresencia.vue'
@@ -66,6 +67,8 @@ onUnmounted(() => {
     <div class="casino__game" aria-label="Espai del casino">
       <PhaserCanvas />
     </div>
+
+    <PanelRuleta />
 
     <PanelVideo
       v-if="dins"

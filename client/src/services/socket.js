@@ -38,6 +38,13 @@ function registrarEscuchas() {
   // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
+  // Ruleta (MIG-09): recibimos los cambios y resultados de cada mesa.
+  socket.on(EVENTOS.ESTADO_MESA_RULETA, (estado) => {
+    eventBus.emit("ruleta:estado", estado)
+  })
+  socket.on(EVENTOS.RESULTADO_RULETA, (resultado) => {
+    eventBus.emit("ruleta:resultado", resultado)
+  })
 
 }
 
@@ -200,4 +207,13 @@ export function actualizarPosicion(posicion) {
 // Enviar l'estat de la videotrucada al servidor.
 export function actualizarEstadoLlamada(datos) {
   emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
+}
+// Entramos en la mesa de ruleta más cercana.
+export function entrarMesaRuleta() {
+  return emitirConRespuesta(EVENTOS.ENTRAR_MESA_RULETA, {})
+}
+
+// Enviamos una apuesta y esperamos la respuesta del servidor.
+export function apostarRuleta(apuesta) {
+  return emitirConRespuesta(EVENTOS.APOSTAR_RULETA, apuesta)
 }
