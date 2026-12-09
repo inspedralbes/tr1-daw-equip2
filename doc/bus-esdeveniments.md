@@ -22,6 +22,7 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `jugador-mogut-local` | Phaser → Vue | x, y, direccio i movent |
 | `teclat:bloquejar` | Vue → Phaser | `true` mentre s'escriu al xat (JAN-07), `false` en acabar. L'escena desactiva el teclat i deixa de capturar W, A, S, D, les fletxes i l'espai |
 | `premi:gran` | Vue → Vue | `{ nombre, fichas }` quan algú guanya un premi (escurabutxaques, ruleta). Si és de 500 fitxes o més, surt l'avís (JAN-11) |
+| `ruleta:estat` | Vue → Phaser | L'estat sencer de la ronda de ruleta (`{ ronda, fase, fiFase, apostes, resultat, premis }`) cada vegada que canvia, o `null` en aixecar-se de la taula (JAN-09). La ruleta de RIC-09 gira en `girant` i s'atura a `resultat.numero` |
 
 ## Aplicació al casino
 

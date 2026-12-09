@@ -18,6 +18,9 @@ const EVENTOS = Object.freeze({
   DEMANAR_CARTA_BLACKJACK: 'demanarCartaBlackjack',
   PLANTARSE_BLACKJACK: 'plantarseBlackjack',
   DOBLAR_BLACKJACK: 'doblarBlackjack',
+  // Ruleta (JAN-09). ⚠️ Nombres PROPUESTOS a Miguel para MIG-09: confirmar con shared/eventos.js
+  APOSTAR_RULETA: 'apostarRuleta',
+  ESTAT_RULETA: 'estatRuleta',
 })
 
 export default EVENTOS

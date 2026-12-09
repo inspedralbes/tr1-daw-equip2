@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
@@ -12,6 +12,9 @@ import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
 import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
+import { useSesionStore } from '@/stores/sesion'
+import { useJugadoresStore } from '@/stores/jugadores'
+import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
@@ -19,6 +22,11 @@ const { local, remots, dins, confirmada, error, sortir } = useVideoZona()
 
 // Avisos de zona, llamada, mesa, casino y premios (JAN-11).
 useAvisosCasino({ confirmada })
+
+// Panel de la ruleta (JAN-09): solo mientras estás sentado en la mesa de ruleta.
+const sesion = useSesionStore()
+const jugadores = useJugadoresStore()
+const enRuleta = computed(() => jugadores.buscar(sesion.id)?.zona === 'roulette')
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
@@ -80,6 +88,8 @@ onUnmounted(() => {
       @sortir="sortir"
     />
 
+    <PanelRuleta v-if="enRuleta" class="casino__ruleta" />
+
     <p v-if="error" role="alert">
       {{ error }}
     </p>
@@ -102,7 +112,8 @@ onUnmounted(() => {
   margin: 0 auto;
 }
 
-.casino__video {
+.casino__video,
+.casino__ruleta {
   margin-top: var(--space-4);
 }
 
