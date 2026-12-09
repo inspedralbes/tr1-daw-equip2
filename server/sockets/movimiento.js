@@ -140,6 +140,7 @@ function actualizarSalaRuleta(io, socket, jugador) {
   if (mesaActual) {
     entrarEnMesa(io, socket, mesaActual).catch(error => {
       console.error('Error entrando en la ruleta:', error);
+      salirDeMesa(socket, mesaActual);
     });
   }
 }
@@ -200,7 +201,7 @@ function configurarMovimiento(io) {
 
         // Abandonamos cualquier mesa de ruleta al volver al lobby.
         for (const mesa of MESAS_RULETA) {
-          socket.leave(mesa.id);
+          if (socket.rooms.has(mesa.id)) salirDeMesa(socket, mesa.id);
         }
 
         posicionesPendientes.delete(socket.id);

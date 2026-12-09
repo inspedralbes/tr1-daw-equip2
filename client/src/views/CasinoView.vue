@@ -183,7 +183,6 @@ onUnmounted(() => {
       </p>
     </div>
 
-    <!-- Dalt al mig: la videotrucada, petita. El jugador sempre va al centre, així no el tapa -->
     <PanelVideo
       v-if="dins"
       :local="local"

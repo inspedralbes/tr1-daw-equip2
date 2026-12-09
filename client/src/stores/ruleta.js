@@ -15,6 +15,7 @@ import { eventBus } from '@/services/eventBus'
 //   apostes: [{ jugadorId, nombre, color, tipus, valor, quantitat }],  // jugadorId = id de la cuenta
 //   resultat: null | { numero: 17, color: 'negre' },   // llega en 'resultat'
 //   premis: { [jugadorId]: fichas }                      // en 'resultat'; 0 = ha perdido
+//   saldoResultat: number                                // saldo confirmado por el servidor
 // }
 export const useRuletaStore = defineStore('ruleta', () => {
   // ── Estado ──
@@ -49,7 +50,7 @@ export const useRuletaStore = defineStore('ruleta', () => {
   }
 
   // Lo que pasa cuando sale el número: mi premio y los avisos.
-  function cobrar({ ronda, resultat, premis = {}, apostes = [] }) {
+  function cobrar({ ronda, resultat, premis = {}, apostes = [], saldoResultat }) {
     const sesion = useSesionStore()
     // Las apuestas van por cuenta (usuarioId), no por socket: así las reconoce el servidor.
     const apostado = totalDe(sesion.usuarioId)
@@ -59,7 +60,8 @@ export const useRuletaStore = defineStore('ruleta', () => {
       miResultado.value = { ronda, ...resultat, apostado, premio }
       // JAN-10 añadirá aquí: useVisitaStore().partidaJugada('ruleta') (para el resumen)
       // Lo apostado ya se restó al apostar: ahora se suma lo que te devuelven.
-      if (premio > 0) sesion.actualitzarSaldo(sesion.saldo + premio)
+      if (Number.isFinite(saldoResultat)) sesion.actualitzarSaldo(saldoResultat)
+      else if (premio > 0) sesion.actualitzarSaldo(sesion.saldo + premio)
     } else {
       miResultado.value = null
     }

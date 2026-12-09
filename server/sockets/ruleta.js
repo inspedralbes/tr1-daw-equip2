@@ -312,7 +312,9 @@ async function resolverRonda(io, mesaId) {
 // (si no hay ninguna en marcha, empieza una).
 async function entrarEnMesa(io, socket, mesaId) {
   for (const mesa of MESAS_RULETA) {
-    if (mesa.id !== mesaId) socket.leave(mesa.id);
+    if (mesa.id !== mesaId && socket.rooms.has(mesa.id)) {
+      salirDeMesa(socket, mesa.id);
+    }
   }
 
   socket.join(mesaId);
@@ -359,7 +361,7 @@ function configurarRuleta(io, socket) {
       responder({ ok: true, mesaId });
     } catch (error) {
       console.error('Error entrando en la ruleta:', error);
-      socket.leave(mesaId);
+      salirDeMesa(socket, mesaId);
 
       responder({
         ok: false,
