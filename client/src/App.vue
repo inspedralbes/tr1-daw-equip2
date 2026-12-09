@@ -1,29 +1,32 @@
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
+import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
+import AvisoConexion from '@/components/ui/AvisoConexion.vue'
+import { useSesionStore } from '@/stores/sesion'
 
-// Navegació temporal per moure's entre vistes mentre no hi ha el flux real (JAN-02 / JAN-03).
-const links = [
-  { to: { name: 'entrada' }, label: 'Entrada' },
-  { to: { name: 'lobby' }, label: 'Lobby' },
-  { to: { name: 'casino' }, label: 'Casino' },
-  { to: { name: 'resum' }, label: 'Resum' },
-]
+// JAN-13: ya no hace falta la navegación temporal (el flujo real lleva de una vista a otra
+// y el router no deja saltárselo). En su lugar, la cabecera dice con qué cuenta estás.
+const sesion = useSesionStore()
 </script>
 
 <template>
   <div class="app-layout">
     <header class="app-header">
       <RouterLink :to="{ name: 'entrada' }" class="app-logo">CasinoPlaza</RouterLink>
-      <nav class="app-nav" aria-label="Navegació principal">
-        <RouterLink v-for="link in links" :key="link.label" :to="link.to" class="app-nav__link">
-          {{ link.label }}
-        </RouterLink>
-      </nav>
+      <p v-if="sesion.autenticado" class="app-usuari">
+        <span aria-hidden="true">👤</span> {{ sesion.nombre }}
+      </p>
     </header>
+
+    <!-- Si se corta la conexión, se explica aquí (JAN-13) -->
+    <AvisoConexion />
 
     <main class="app-main">
       <RouterView />
     </main>
+
+    <!-- Avisos (JAN-11): fuera de <main> para que se vean en todas las vistas -->
+    <ZonaAvisos />
   </div>
 </template>
 
@@ -52,34 +55,17 @@ const links = [
   text-decoration: none;
 }
 
-.app-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.app-nav__link {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
+.app-usuari {
+  margin: 0;
   color: var(--color-text-muted);
-  text-decoration: none;
   font-weight: 600;
-}
-
-.app-nav__link:hover {
-  color: var(--color-text);
-}
-
-.app-nav__link.router-link-exact-active {
-  color: var(--color-text-on-gold);
-  background: var(--color-gold);
 }
 
 .app-main {
   flex: 1;
   width: 100%;
-  max-width: 1200px;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: var(--space-8) var(--space-4);
+  padding: var(--space-6) var(--space-4);
 }
 </style>

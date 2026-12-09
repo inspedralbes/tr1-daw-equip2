@@ -490,6 +490,69 @@ Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no và
 |---|---|---|
 | `slot:obrir` | Phaser → Vue | Identificador de la màquina |
 
+### 3.11. Blackjack: repartirBlackjack, demanarCartaBlackjack, plantarseBlackjack i doblarBlackjack
+
+**Direcció:** Client → Servidor (totes amb resposta)
+
+Cada jugador juga la seva mà contra el crupier a una de les dues taules de la zona `blackjack`. **Tot ho porta el servidor**: barreja la baralla (52 cartes, amb `crypto.randomInt`), reparteix, fa jugar el crupier i paga. El client només envia les jugades i ensenya el que rep.
+
+| Esdeveniment | Payload | Què fa |
+|---|---|---|
+| `repartirBlackjack` | `{ "taula": "blackjack_01", "aposta": 10 }` | Resta l'aposta i reparteix 2 cartes al jugador i 2 al crupier (una de cara avall) |
+| `demanarCartaBlackjack` | `{}` | Una carta més. Amb 21 o més, la mà s'acaba sola |
+| `plantarseBlackjack` | `{}` | El crupier juga i la mà s'acaba |
+| `doblarBlackjack` | `{}` | Només amb les 2 primeres cartes: resta l'aposta un altre cop, una sola carta més i la mà s'acaba |
+
+- `taula`: `blackjack_01` o `blackjack_02` (capa `interactives` del mapa).
+- `aposta`: un nombre enter de l'1 al 100, com a l'escurabutxaques.
+
+**Regles:**
+
+- L'As val 11 o 1 (el que no et faci passar de 21). J, Q i K valen 10.
+- **Blackjack** = 21 amb les dues primeres cartes. Si el jugador o el crupier en tenen, la mà s'acaba en repartir.
+- El crupier demana carta fins a tenir **17 o més** (també amb un As que valgui 11) i llavors es planta.
+- Només hi ha una mà en joc per jugador.
+
+| Resultat | Què es torna (l'aposta ja s'ha restat) |
+|---|---|
+| `blackjack` | L'aposta + 3/2 de l'aposta, arrodonit cap avall (aposta 10 → 25) |
+| `guanya` | L'aposta × 2 |
+| `empat` | L'aposta |
+| `perd` | Res |
+
+**On cal ser:** per **començar** una mà cal ser al casino i a la zona `blackjack` (el servidor ho comprova). Per **acabar-la** n'hi ha prou d'estar al casino: si t'allunyes de la taula a mitja mà, la pots acabar igualment. Si et desconnectes a mitja mà, l'aposta es perd.
+
+**Resposta (ACK):**
+
+```json
+{
+  "ok": true,
+  "ma": {
+    "taula": "blackjack_01",
+    "aposta": 10,
+    "jugador": [{ "valor": "10", "pal": "♠" }, { "valor": "6", "pal": "♥" }],
+    "crupier": [{ "valor": "K", "pal": "♦" }, { "amagada": true }],
+    "puntsJugador": 16,
+    "puntsCrupier": 10,
+    "potDoblar": true,
+    "acabada": false,
+    "resultat": null,
+    "premi": 0
+  },
+  "saldo": 990
+}
+```
+
+- Mentre es juga, la segona carta del crupier és `{ "amagada": true }`: **no s'envia** (si no, es podria llegir a les eines del navegador). `puntsCrupier` només compta les cartes que es veuen.
+- Quan `acabada` és `true`: totes les cartes del crupier, `resultat` (`blackjack`, `guanya`, `empat` o `perd`) i `premi` (les fitxes que es tornen).
+- `saldo`: el saldo del compte a la BD després de la jugada. El client l'ha de mostrar en lloc del que tenia.
+
+Errors (ja en català): `Has d'estar dins del casino.`, `Has de ser a una taula de blackjack.`, `Taula no vàlida.`, `L'aposta ha de ser un nombre enter entre 1 i 100.`, `Ja tens una mà en joc.`, `No tens cap mà en joc.`, `Només pots doblar amb les dues primeres cartes.`, `No tens prou fitxes.`, `No tens prou fitxes per doblar.` i `Espera un moment.` (dues jugades de la mateixa mà alhora).
+
+**Pendent:** desar les mans a `partides` i `apostes` (JOR-08). La columna `partides.joc` és un `ENUM('ruleta', 'escurabutxaques')`: caldrà afegir-hi `'blackjack'`.
+
+**Client:** `client/src/services/blackjack.js` (les quatre jugades) i `client/src/components/casino/PanelBlackjack.vue` (sense estils encara), que surt a `CasinoView` quan ets a la zona. Prova: `cd client && node test-blackjack.mjs`.
+
 ## 4. Flux de connexió i registre
 
 1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.

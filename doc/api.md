@@ -88,6 +88,59 @@ router.get('/turn-credentials', requereixSessio, (req, res) => {
   // req.usuari.id, req.usuari.nom
 });
 ```
+## Foto de perfil (JOR-06)
+
+### `POST /api/perfil/foto`
+
+Permet a un usuari autenticat pujar o substituir la seva foto de perfil.
+
+- Capçalera: `Authorization: Bearer <token>`.
+- Format de la petició: `multipart/form-data`.
+- Camp del fitxer: `foto`.
+- Formats acceptats: JPEG, PNG i WebP.
+- Mida màxima del fitxer: 5 MB.
+- Límit de dimensions de la imatge original: 25 milions de píxels.
+
+El servidor comprova el contingut real de la imatge amb Sharp, corregeix l'orientació, la redimensiona a 256 × 256 píxels i la converteix a WebP amb qualitat 80.
+
+La fotografia es desa a `uploads/` amb l'identificador de l'usuari. La ruta es guarda a la columna `foto` de la taula `usuaris`.
+
+**200:**
+
+```json
+{
+  "ok": true,
+  "foto": "/uploads/1.webp"
+}
+```
+
+| Estat | `codigo` | Quan |
+|---|---|---|
+| 400 | `FORMAT_INVALID` | El fitxer no és una imatge vàlida o el format no està permès |
+| 400 | `FOTO_OBLIGATORIA` | No s'ha enviat cap fitxer |
+| 401 | `TOKEN_INVALID` | La sessió no és vàlida |
+| 413 | `FOTO_MASSA_GRAN` | El fitxer supera els 5 MB |
+| 500 | `ERROR` | Error intern del servidor |
+
+### `GET /uploads/:fitxer`
+
+Permet consultar públicament una foto de perfil desada al servidor.
+
+Exemple: `/uploads/1.webp`.
+
+Les fotografies es mantenen en un volum persistent de Docker en producció. No es desen al repositori Git.
+
+### Integració amb el client
+
+El component reutilitzable `SelectorFoto.vue` permet seleccionar i pujar una fotografia des de la pantalla d'entrada.
+
+La ruta de la fotografia es conserva al store `sesion` i es recupera en iniciar o restaurar la sessió.
+
+Els altres jugadors reben la ruta de la foto mitjançant les dades del jugador de Socket.IO.
+
+El component `VideoTile.vue` mostra la fotografia quan la càmera està apagada o no està disponible, mantenint la recepció de l'àudio.
+
+Si el jugador no té fotografia, es mostra el text «Sense vídeo».
 
 ## Errors generals
 
