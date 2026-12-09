@@ -1,7 +1,6 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
 import PanelPresencia from '@/components/casino/PanelPresencia.vue'
@@ -11,10 +10,23 @@ import { actualizarEstado } from '@/services/socket'
 import { useVideoZona } from '@/composables/useVideoZona'
 import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
+import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
+import { useAvisosCasino } from '@/composables/useAvisosCasino'
+import { useSesionStore } from '@/stores/sesion'
+import { useJugadoresStore } from '@/stores/jugadores'
+import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
-const { local, remots, dins, error, sortir } = useVideoZona()
+const { local, remots, dins, confirmada, error, sortir } = useVideoZona()
+
+// Avisos de zona, llamada, mesa, casino y premios (JAN-11).
+useAvisosCasino({ confirmada })
+
+// Panel de la ruleta (JAN-09): solo mientras estás sentado en la mesa de ruleta.
+const sesion = useSesionStore()
+const jugadores = useJugadoresStore()
+const enRuleta = computed(() => jugadores.buscar(sesion.id)?.zona === 'roulette')
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
@@ -78,9 +90,14 @@ onUnmounted(() => {
       @sortir="sortir"
     />
 
+    <PanelRuleta v-if="enRuleta" class="casino__ruleta" />
+
     <p v-if="error" role="alert">
       {{ error }}
     </p>
+
+    <!-- Blackjack: surt sol a la zona de les taules -->
+    <PanelBlackjack class="casino__video" />
     </div>
 
     <!-- Columna derecha: quién hay y el chat (JAN-07) -->
@@ -94,11 +111,11 @@ onUnmounted(() => {
 
 <style scoped>
 .casino {
-  max-width: 1280px;
   margin: 0 auto;
 }
 
-.casino__video {
+.casino__video,
+.casino__ruleta {
   margin-top: var(--space-4);
 }
 
@@ -121,10 +138,11 @@ onUnmounted(() => {
   gap: var(--space-3);
 }
 
-/* Mapa a la izquierda y panel a la derecha; en pantallas estrechas, uno debajo del otro. */
+/* Mapa a la izquierda y panel a la derecha; en pantallas estrechas, uno debajo del otro.
+   La columna derecha crece con la pantalla: 280px en un portátil, hasta 400px en una grande. */
 .casino__cos {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 400px);
   align-items: start;
   gap: var(--space-4);
 }
@@ -136,6 +154,11 @@ onUnmounted(() => {
 }
 
 .casino__game {
+  /* El mapa es 4:3. Su ancho máximo es el que hace que el ALTO quepa en la pantalla
+     (100vh menos la cabecera y la barra del casino, unos 12rem). Así en un portátil
+     no hay que hacer scroll para ver el mapa entero. */
+  max-width: max(480px, calc((100vh - 12rem) * 4 / 3));
+  margin-inline: auto;
   overflow: hidden;
   background: var(--color-felt);
   border: 4px solid var(--color-gold);

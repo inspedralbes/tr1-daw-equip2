@@ -7,6 +7,8 @@ import EVENTOS from './eventos'
 import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
+import { useConexionStore } from '@/stores/conexion'
+import { useRuletaStore } from '@/stores/ruleta'
 import { eventBus } from './eventBus.js'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
@@ -45,6 +47,17 @@ function registrarEscuchas() {
   socket.on(EVENTOS.RESULTADO_RULETA, (resultado) => {
     eventBus.emit("ruleta:resultado", resultado)
   })
+
+  // Estado de la conexión (JAN-13): para explicar al jugador qué pasa si se corta.
+  // 'connect' y 'disconnect' son del socket; 'reconnect_attempt' es del gestor (socket.io).
+  const conexion = useConexionStore()
+  socket.on('connect', () => conexion.alConectar())
+  socket.on('disconnect', (motivo) => conexion.alDesconectar(motivo))
+  socket.io.on('reconnect_attempt', (numero) => conexion.alReintentar(numero))
+
+  // Ruleta (JAN-09): el estado entero de la ronda de mi mesa.
+  const ruleta = useRuletaStore()
+  socket.on(EVENTOS.ESTAT_RULETA, (estado) => ruleta.establecer(estado))
 
 }
 

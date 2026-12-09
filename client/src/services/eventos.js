@@ -18,6 +18,11 @@ const EVENTOS = Object.freeze({
   ESTADO_MESA_RULETA: 'estadoMesaRuleta',
   APOSTAR_RULETA: 'apostarRuleta',
   RESULTADO_RULETA: 'resultadoRuleta',
+  // Blackjack (gestionado por el servidor).
+  REPARTIR_BLACKJACK: 'repartirBlackjack',
+  DEMANAR_CARTA_BLACKJACK: 'demanarCartaBlackjack',
+  PLANTARSE_BLACKJACK: 'plantarseBlackjack',
+  DOBLAR_BLACKJACK: 'doblarBlackjack',
 })
 
 export default EVENTOS

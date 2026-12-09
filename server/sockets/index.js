@@ -12,6 +12,7 @@ const { configurarEscurabutxaques } = require('./escurabutxaques');
 const { configurarAutenticacio } = require('./autenticacio');
 // Ruleta: (MIG-09)
 const { configurarRuleta } = require('./ruleta');
+const { configurarBlackjack } = require('./blackjack');
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
@@ -33,6 +34,7 @@ function configurarSockets(io) {
         configurarChat(io, socket);
         configurarEscurabutxaques(io, socket);
         configurarRuleta(io, socket);
+        configurarBlackjack(io, socket);
     });
 }
 
