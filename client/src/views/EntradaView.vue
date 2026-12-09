@@ -9,6 +9,7 @@ import ColorSelector from '@/components/entrada/ColorSelector.vue'
 import PrevisualizacionCamara from '@/components/entrada/PrevisualizacionCamara.vue'
 import FormularioAcceso from '@/components/entrada/FormularioAcceso.vue'
 import { COLORES } from '@/data/avatares'
+import SelectorFoto from '@/components/entrada/SelectorFoto.vue'
 
 const router = useRouter()
 const sesion = useSesionStore()
@@ -62,7 +63,11 @@ async function entrar() {
       <!-- novalidate: la validación la hacemos nosotros, con nuestros mensajes -->
       <form v-else id="form-entrada" class="form" novalidate @submit.prevent="entrar">
         <p class="saldo">🪙 Tens {{ sesion.saldo.toLocaleString('ca') }} fitxes</p>
-
+        <!-- JOR-06: foto de perfil opcional -->
+        <div class="camp">
+         <span class="camp__etiqueta">Foto de perfil</span>
+         <SelectorFoto />
+        </div>
         <div class="camp">
           <span class="camp__etiqueta">Avatar</span>
           <AvatarSelector v-model="avatar" :color="color" />

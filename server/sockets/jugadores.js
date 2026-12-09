@@ -1,3 +1,4 @@
+const { usuaris } = require('../../db');
 const EVENTOS = require('../../shared/eventos');
 const { SPAWN, ZONAS, obtenerZona } = require('../../shared/zonas');
 
@@ -80,7 +81,7 @@ function notificarCambioZona(io, jugador, zonaAnterior, zonaNueva) {
 }
 
 function configurarJugadores(io, socket) {
-  socket.on(EVENTOS.REGISTRAR_JUGADOR, (datos, responder) => {
+  socket.on(EVENTOS.REGISTRAR_JUGADOR, async (datos, responder) => {
     const responderRegistro =
       typeof responder === 'function' ? responder : () => {};
 
@@ -137,11 +138,42 @@ function configurarJugadores(io, socket) {
       });
     }
 
+    // Recuperar la foto de perfil del compte autenticat.
+    let usuari;
+
+    try {
+     usuari = await usuaris.cercarPerId(socket.data.usuari.id);
+    } catch {
+     return responderRegistro({
+        ok: false,
+       error: 'No s\'ha pogut recuperar el perfil.'
+     });
+    }
+
+    if (!usuari) {
+     return responderRegistro({
+        ok: false,
+        error: 'El compte no existeix.'
+      });
+    }
+
+    // Comprovar que no s'ha desconnectat durant la consulta.
+    if (!socket.connected) return;
+
+    if (jugadores.has(socket.id) ||
+        Array.from(jugadores.values()).some(j => j.nombre === nombre)) {
+     return responderRegistro({
+        ok: false,
+        error: 'Ja ets dins del casino.'
+     });
+    }
+
     const jugador = {
       id: socket.id,
       nombre,
       avatar: datos.avatar,
       color: datos.color,
+      foto: usuari.foto ?? null,
       estado: 'lobby',
       x: null,
       y: null,

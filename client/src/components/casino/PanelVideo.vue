@@ -4,9 +4,11 @@ import { useSesionStore } from '@/stores/sesion'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useLlamadaStore } from '@/stores/llamada'
 import { computed } from 'vue'
+import { useJugadoresStore } from '@/stores/jugadores'
 
 const sesion = useSesionStore()
 const llamada = useLlamadaStore()
+const jugadores = useJugadoresStore()
 
 const props = defineProps({
   local: { type: Object, default: null },
@@ -45,19 +47,23 @@ const emit = defineEmits(['sortir'])
   </span>
 </div>
     <div class="graella-video">
-      <VideoTile
-        :stream="local"
-        :nom="sesion.nombre + ' (tu)'"
-        local
-      />
+  <VideoTile
+    :stream="local"
+    :nom="sesion.nombre + ' (tu)'"
+    :foto="sesion.foto"
+    :camara-activa="llamada.camaraActiva"
+    local
+  />
 
-      <VideoTile
-        v-for="remot in remots"
-        :key="remot.id"
-        :stream="remot.stream"
-        :nom="remot.nom"
-        :estat="remot.estat"
-      />
+  <VideoTile
+    v-for="remot in remots"
+    :key="remot.id"
+    :stream="remot.stream"
+    :nom="remot.nom"
+    :estat="remot.estat"
+    :foto="jugadores.buscar(remot.id)?.foto"
+    :camara-activa="jugadores.buscar(remot.id)?.camaraActiva ?? false"
+     />
     </div>
     <div class="controls-video">
   <BaseButton

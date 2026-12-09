@@ -33,6 +33,7 @@ export const useSesionStore = defineStore('sesion', () => {
   const usuarioId = ref(null) // id de la cuenta en la base de datos
   const nombre = ref('')
   const saldo = ref(0)
+  const foto = ref(null)
   const sesionComprobada = ref(false) // ya se ha mirado si había un token guardado
   // Partida (JAN-02)
   const id = ref(null) // id del socket: el servidor identifica al jugador con él
@@ -58,12 +59,18 @@ export const useSesionStore = defineStore('sesion', () => {
     usuarioId.value = usuari.id
     nombre.value = usuari.nom
     saldo.value = usuari.saldo ?? 0
+    foto.value = usuari.foto ?? null
     guardarToken(nuevoToken)
   }
 
   // Actualitzem el saldo amb el valor retornat pel servidor.
   function actualitzarSaldo(nouSaldo) {
       saldo.value = nouSaldo
+  }
+
+  // Actualitzar la foto de perfil de l'usuari.
+  function actualitzarFoto(novaFoto) {
+  foto.value = novaFoto
   }
 
   // Las dos lanzan el error (con el mensaje ya traducido) para que el formulario lo enseñe.
@@ -100,6 +107,7 @@ export const useSesionStore = defineStore('sesion', () => {
     usuarioId.value = null
     nombre.value = ''
     saldo.value = 0
+    foto.value = null
     guardarToken(null)
   }
 
@@ -161,10 +169,12 @@ export const useSesionStore = defineStore('sesion', () => {
     id,
     avatar,
     color,
+    foto,
     conectado,
     error,
     autenticado,
     haEntrado,
+    actualitzarFoto,
     registrarse,
     iniciarSesion,
     actualitzarSaldo,

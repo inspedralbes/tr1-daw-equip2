@@ -16,11 +16,15 @@ export class ErrorApi extends Error {
 // Si la respuesta no es 2xx, lanza un ErrorApi.
 export async function peticion(ruta, { metodo = 'GET', cuerpo, token } = {}) {
   const opciones = { method: metodo, headers: {} }
-  if (cuerpo !== undefined) {
-    // Solo POST/PUT llevan cuerpo: un GET con body es un error.
+ if (cuerpo !== undefined) {
+  if (cuerpo instanceof FormData) {
+    // Enviar fitxers sense convertir-los a JSON.
+    opciones.body = cuerpo
+  } else {
     opciones.headers['Content-Type'] = 'application/json'
     opciones.body = JSON.stringify(cuerpo)
   }
+}
   if (token) opciones.headers.Authorization = `Bearer ${token}`
 
   let respuesta
