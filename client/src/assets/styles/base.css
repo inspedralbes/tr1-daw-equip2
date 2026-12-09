@@ -10,8 +10,17 @@ body {
   min-height: 100%;
 }
 
+/* El fons és un tapet de casino: llum des de dalt, una trama de rombes molt suau i els racons foscos.
+   Tot amb degradats: cap imatge. */
 body {
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(40, 160, 100, 0.35), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 120%, rgba(0, 0, 0, 0.7), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 22px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 22px),
+    linear-gradient(180deg, #0b3a25 0%, #072519 45%, #04130c 100%);
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: var(--font-size-md);
@@ -26,10 +35,19 @@ h3 {
   line-height: 1.3;
 }
 
+/* Els títols grans: lletra de píxels en or, amb brillantor */
 h1 {
   font-family: var(--font-pixel);
   font-size: var(--font-size-lg);
-  color: var(--color-gold);
+  color: var(--color-gold-light);
+  text-shadow: var(--text-glow-gold);
+  letter-spacing: 0.04em;
+}
+
+h2,
+h3 {
+  color: var(--color-gold-light);
+  letter-spacing: 0.01em;
 }
 
 a {
@@ -39,4 +57,73 @@ a {
 :focus-visible {
   outline: 2px solid var(--color-gold-light);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(217, 178, 76, 0.25);
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-text-on-gold);
+}
+
+/* Els camps que no tenen estil propi (els components amb classe el sobreescriuen) */
+input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']),
+select,
+textarea {
+  background: var(--color-bg);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+input:not([type='checkbox'], [type='radio'], [type='file'], [type='range']):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 3px rgba(217, 178, 76, 0.22);
+  outline: none;
+}
+
+/* El botó «Selecciona un fitxer» (foto de perfil), amb l'estil dels botons secundaris */
+input[type='file'] {
+  color: var(--color-text-muted);
+  font: inherit;
+}
+
+input[type='file']::file-selector-button {
+  margin-right: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-gold);
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--color-gold-light);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+input[type='file']::file-selector-button:hover {
+  border-color: var(--color-gold);
+  background: rgba(217, 178, 76, 0.12);
+}
+
+/* Barres de desplaçament fines i daurades (xat, panells) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gold-dark) transparent;
+}
+
+/* Qui té activat «reduir el moviment» al sistema no veu animacions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

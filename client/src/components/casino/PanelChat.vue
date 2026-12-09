@@ -171,9 +171,14 @@ onUnmounted(() => {
   gap: var(--space-3);
   min-height: 0;
   padding: var(--space-4);
-  background: var(--color-surface);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
+  /* Mateix marc daurat que les targetes (BaseCard) */
+  background: var(--gradient-surface);
+  border: 1px solid var(--color-gold-dark);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 4px rgba(5, 17, 11, 0.9),
+    inset 0 0 0 5px var(--color-border-gold),
+    var(--shadow-card);
 }
 
 .xat__titol {
@@ -207,7 +212,7 @@ onUnmounted(() => {
 }
 
 .xat__canal[aria-selected='true'] {
-  background: var(--color-gold);
+  background: var(--gradient-gold);
   color: var(--color-text-on-gold);
 }
 

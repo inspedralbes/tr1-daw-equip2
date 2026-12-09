@@ -55,9 +55,14 @@ const listaOrdenada = useJugadoresOrdenados()
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-4);
-  background: var(--color-surface);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
+  /* Mateix marc daurat que les targetes (BaseCard) */
+  background: var(--gradient-surface);
+  border: 1px solid var(--color-gold-dark);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 4px rgba(5, 17, 11, 0.9),
+    inset 0 0 0 5px var(--color-border-gold),
+    var(--shadow-card);
 }
 
 .panel__titol {

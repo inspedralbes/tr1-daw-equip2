@@ -142,6 +142,12 @@ onUnmounted(() => {
   border: 4px solid var(--color-gold);
   border-radius: var(--radius-md);
   line-height: 0; /* quita el hueco de debajo del canvas */
+  /* Marc: anell granat, una línia daurada fosca i una brillantor al voltant */
+  box-shadow:
+    0 0 0 4px var(--color-wine-dark),
+    0 0 0 5px var(--color-gold-dark),
+    0 0 36px rgba(246, 220, 139, 0.22),
+    var(--shadow-card);
 }
 
 /* El canvas de Phaser mide 800×600: lo escalamos para que ocupe el ancho disponible.

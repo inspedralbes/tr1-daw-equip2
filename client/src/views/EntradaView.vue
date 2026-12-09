@@ -55,6 +55,15 @@ async function entrar() {
 
 <template>
   <div class="view">
+    <!-- Portada: el nom en or i els quatre pals de la baralla -->
+    <header class="portada">
+      <p class="portada__pals" aria-hidden="true">
+        <span>♠</span><span class="vermell">♥</span><span class="vermell">♦</span><span>♣</span>
+      </p>
+      <h1 class="portada__titol">CasinoPlaza</h1>
+      <p class="portada__lema">Seu a la taula. Juga, xateja i parla cara a cara amb els altres jugadors.</p>
+    </header>
+
     <BaseCard :title="titulo">
       <!-- Paso 1: iniciar sesión o crear la cuenta (JAN-08) -->
       <FormularioAcceso v-if="!sesion.autenticado" />
@@ -106,6 +115,43 @@ async function entrar() {
 .view {
   max-width: 520px;
   margin: 0 auto;
+}
+
+.portada {
+  margin-bottom: var(--space-8);
+  text-align: center;
+}
+
+.portada__pals {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-3);
+  font-size: 1.6rem;
+  color: var(--color-gold-light);
+  text-shadow: 0 0 12px rgba(246, 220, 139, 0.5);
+}
+
+.portada__pals .vermell {
+  color: #ff8a8a;
+  text-shadow: 0 0 12px rgba(255, 120, 120, 0.55);
+}
+
+/* El nom en gran, en or metàl·lic (el degradat es veu a través de les lletres) */
+.portada__titol {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.4rem, 5vw, var(--font-size-2xl));
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 18px rgba(246, 220, 139, 0.35));
+}
+
+.portada__lema {
+  margin: 0;
+  color: var(--color-text-muted);
 }
 
 .form {

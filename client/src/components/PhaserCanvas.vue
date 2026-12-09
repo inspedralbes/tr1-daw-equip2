@@ -172,7 +172,7 @@ onMounted(() => {
     width: 800,
     height: 600,
     parent: gameContainer.value,
-    backgroundColor: '#222222',
+    backgroundColor: '#05110b', // el fons del tema: si la càmera arriba a la vora del mapa, no es veu una franja grisa
     pixelArt: true,
     physics: {
             default: 'arcade',
@@ -210,79 +210,451 @@ onUnmounted(() => {
   <div ref="gameContainer"></div>
 
   <div v-if="maquinaActiva" class="modal-overlay">
-    <div class="modal-contingut">
-        <h3>Escurabutxaques - {{ maquinaActiva }}</h3>
-
-        <p>Saldo: {{ sesion.saldo }} fitxes</p>
-
-        <label for="aposta">Aposta: </label>
-        <input
-            id="aposta"
-            v-model.number="aposta"
-            type="number"
-            min="1"
-            max="100"
-            step="1"
-            :disabled="girant"
-        />
-        <div class="rodets">
-            <div v-for="(simbol, index) in rodets" :key="index" class="rodet">
-                {{ simbol }}
-            </div>
+    <div class="maquina" role="dialog" aria-modal="true" aria-labelledby="maquina-titol">
+        <!-- Rètol de dalt, amb bombetes que s'encenen en cadena -->
+        <div class="maquina__retol">
+            <h3 id="maquina-titol" class="maquina__titol">Escurabutxaques</h3>
+            <span class="maquina__nom">{{ maquinaActiva }}</span>
         </div>
-        <p v-if="premi !== null">
-            Premi: {{ premi }} fitxes
+
+        <div class="maquina__marcador">
+            <span class="maquina__marcador-text">Saldo</span>
+            <strong class="maquina__saldo">{{ sesion.saldo.toLocaleString('ca') }}</strong>
+            <span class="maquina__marcador-text">fitxes</span>
+        </div>
+
+        <!-- Els tres rodets, amb la línia de premi pel mig -->
+        <div class="maquina__finestra" :class="{ 'maquina__finestra--guanya': !girant && premi !== null && premi > aposta }">
+            <div v-for="(simbol, index) in rodets" :key="index" class="rodet" :class="{ 'rodet--girant': girant }">
+                <span class="rodet__simbol">{{ simbol }}</span>
+            </div>
+            <span class="maquina__linia" aria-hidden="true"></span>
+        </div>
+
+        <p
+            class="maquina__resultat"
+            :class="{ 'maquina__resultat--guanya': !girant && premi !== null && premi > aposta }"
+            aria-live="polite"
+        >
+            <template v-if="girant">Girant…</template>
+            <template v-else-if="premi === null">Tria l'aposta i tira!</template>
+            <template v-else-if="premi > aposta">Premi! +{{ premi.toLocaleString('ca') }} fitxes</template>
+            <template v-else-if="premi > 0">Recuperes l'aposta</template>
+            <template v-else>Sense premi. Torna-ho a provar!</template>
         </p>
 
-        <p v-if="errorTirada" class="error-tirada">
+        <p v-if="errorTirada" class="error-tirada" role="alert">
             {{ errorTirada }}
         </p>
 
-        <button @click="tirar" :disabled="girant || !Number.isInteger(aposta) || aposta < 1 || aposta > 100">Tirar</button>
-        <button @click="tancarMaquina" :disabled="girant">Tancar</button>    </div>
+        <!-- L'aposta: fitxes ràpides o el número exacte (d'1 a 100) -->
+        <div class="maquina__aposta">
+            <label for="aposta" class="maquina__etiqueta">Aposta</label>
+            <div class="maquina__fitxes" role="group" aria-label="Aposta ràpida">
+                <button
+                    v-for="valor in [5, 10, 25, 50, 100]"
+                    :key="valor"
+                    type="button"
+                    class="fitxa-aposta"
+                    :class="{ 'fitxa-aposta--triada': aposta === valor }"
+                    :disabled="girant"
+                    :aria-pressed="aposta === valor"
+                    @click="aposta = valor"
+                >{{ valor }}</button>
+            </div>
+            <input
+                id="aposta"
+                v-model.number="aposta"
+                class="maquina__input"
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                :disabled="girant"
+            />
+        </div>
+
+        <div class="maquina__accions">
+            <button class="maquina__tirar" @click="tirar" :disabled="girant || !Number.isInteger(aposta) || aposta < 1 || aposta > 100">Tirar</button>
+            <button class="maquina__tancar" @click="tancarMaquina" :disabled="girant">Tancar</button>
+        </div>
+
+        <details class="maquina__premis">
+            <summary>Taula de premis</summary>
+            <ul>
+                <li><span>7️⃣ 7️⃣ 7️⃣</span><span>× 50</span></li>
+                <li><span>⭐ ⭐ ⭐</span><span>× 20</span></li>
+                <li><span>🔔 🔔 🔔</span><span>× 15</span></li>
+                <li><span>🍇 🍇 🍇</span><span>× 10</span></li>
+                <li><span>🍋 🍋 🍋</span><span>× 8</span></li>
+                <li><span>🍒 🍒 🍒</span><span>× 5</span></li>
+                <li><span>Dos d'iguals</span><span>recuperes l'aposta</span></li>
+            </ul>
+        </details>
+    </div>
   </div>
 </template>
 <style scoped>
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.85));
+    backdrop-filter: blur(3px);
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: var(--space-4);
     z-index: 1000;
+    animation: apareix 0.2s ease-out;
 }
 
-.modal-contingut {
-    background: #222222;
-    color: white;
-    padding: 24px;
-    border-radius: 12px;
+/* El moble de la màquina: granat amb marc daurat */
+.maquina {
+    width: min(460px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: var(--space-6);
+    color: var(--color-text);
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.08), transparent 60%),
+        var(--gradient-wine);
+    border: 3px solid var(--color-gold);
+    border-radius: 28px 28px 16px 16px;
+    box-shadow:
+        inset 0 0 0 4px var(--color-wine-dark),
+        inset 0 0 0 5px var(--color-gold-dark),
+        0 0 0 1px rgba(0, 0, 0, 0.6),
+        0 0 40px rgba(246, 220, 139, 0.25),
+        0 30px 60px rgba(0, 0, 0, 0.7);
+    animation: entra 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 
-.rodets {
+/* Rètol daurat amb una fila de bombetes a sobre */
+.maquina__retol {
+    position: relative;
+    margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) var(--space-4);
+    padding: var(--space-6) var(--space-4) var(--space-3);
+    text-align: center;
+    background: var(--gradient-gold);
+    border: 2px solid var(--color-gold-dark);
+    border-radius: 20px 20px 8px 8px;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+.maquina__retol::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 18px;
+    right: 18px;
+    height: 8px;
+    background-image:
+        radial-gradient(circle at 7px 4px, #fffbe6 0 2.5px, transparent 3.5px),
+        radial-gradient(circle at 7px 4px, #ff5a5a 0 2.5px, transparent 3.5px);
+    background-size: 14px 8px;
+    background-position: 0 0, 7px 0;
+    animation: bombetes-maquina 0.9s steps(2) infinite;
+}
+
+.maquina__titol {
+    margin: 0;
+    font-family: var(--font-pixel);
+    font-size: 0.95rem;
+    color: var(--color-wine-dark);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+    letter-spacing: 0.06em;
+}
+
+.maquina__nom {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    color: rgba(42, 29, 4, 0.75);
+}
+
+/* Marcador del saldo, com una pantalla de la màquina */
+.maquina__marcador {
     display: flex;
-    gap: 12px;
+    align-items: baseline;
     justify-content: center;
-    margin: 20px 0;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    background: #050505;
+    border: 2px solid var(--color-gold-dark);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-inset);
 }
 
+.maquina__marcador-text {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.maquina__saldo {
+    font-family: var(--font-pixel);
+    font-size: var(--font-size-md);
+    color: #7dff9d;
+    text-shadow: 0 0 8px rgba(125, 255, 157, 0.7);
+}
+
+/* La finestra dels rodets */
+.maquina__finestra {
+    position: relative;
+    display: flex;
+    gap: var(--space-2);
+    justify-content: center;
+    padding: var(--space-3);
+    background: linear-gradient(180deg, #1a0508, #2b0a10 50%, #1a0508);
+    border: 3px solid var(--color-gold);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-inset), 0 0 0 3px var(--color-wine-dark);
+    transition: box-shadow var(--transition);
+}
+
+.maquina__finestra--guanya {
+    animation: guanya 0.7s ease-in-out 3;
+}
+
+/* Cada rodet és un cilindre: més fosc a dalt i a baix */
 .rodet {
-    width: 80px;
-    height: 80px;
-    background: white;
-    border-radius: 8px;
+    flex: 1;
+    max-width: 110px;
+    height: 110px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 40px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #b9b2a0 0%, #fffdf6 22%, #ffffff 50%, #fffdf6 78%, #b9b2a0 100%);
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.35);
 }
-.modal-contingut input {
-    width: 70px;
-    padding: 5px;
+
+.rodet__simbol {
+    font-size: 3.2rem;
+    line-height: 1;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+.rodet--girant .rodet__simbol {
+    animation: gira 0.12s linear infinite;
+}
+
+/* La línia de premi, de punta a punta */
+.maquina__linia {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 50%;
+    height: 2px;
+    background: rgba(255, 70, 70, 0.75);
+    box-shadow: 0 0 8px rgba(255, 70, 70, 0.8);
+    pointer-events: none;
+}
+
+.maquina__resultat {
+    min-height: 1.6em;
+    margin: var(--space-4) 0 var(--space-2);
+    text-align: center;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.maquina__resultat--guanya {
+    font-family: var(--font-pixel);
+    font-size: var(--font-size-md);
+    color: var(--color-gold-light);
+    text-shadow: var(--text-glow-gold);
+    animation: batega 0.7s ease-in-out 3;
 }
 
 .error-tirada {
-    color: #ff6b6b;
+    margin: 0 0 var(--space-2);
+    text-align: center;
+    color: #ffb3ad;
+    font-weight: 600;
+}
+
+/* L'aposta */
+.maquina__aposta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    margin: var(--space-3) 0 var(--space-4);
+}
+
+.maquina__etiqueta {
+    font-weight: 700;
+    color: var(--color-gold-light);
+}
+
+.maquina__fitxes {
+    display: flex;
+    gap: var(--space-2);
+}
+
+/* Cada aposta ràpida és una fitxa de pòquer */
+.fitxa-aposta {
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-weight: 800;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-on-gold);
+    background:
+        radial-gradient(circle, var(--color-gold-light) 0 46%, var(--color-gold-dark) 47% 52%, transparent 53%),
+        repeating-conic-gradient(#f4efe2 0 15deg, #1d5c3d 15deg 45deg);
+    box-shadow: 0 0 0 2px #0b2a1c, 0 3px 6px rgba(0, 0, 0, 0.55);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.fitxa-aposta:hover:not(:disabled) {
+    transform: translateY(-3px) rotate(-8deg);
+}
+
+.fitxa-aposta--triada {
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 2px var(--color-gold-light), 0 0 16px rgba(246, 220, 139, 0.7), 0 4px 8px rgba(0, 0, 0, 0.55);
+}
+
+.fitxa-aposta:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.maquina__input {
+    width: 76px;
+    text-align: center;
+    font-weight: 700;
+}
+
+/* El botó de tirar: un botó d'arcade vermell i gros */
+.maquina__accions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+}
+
+.maquina__tirar {
+    min-width: 170px;
+    padding: var(--space-4) var(--space-8);
+    border: 2px solid #ff9b9b;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    font-family: var(--font-pixel);
+    font-size: var(--font-size-md);
+    color: #fff;
+    text-transform: uppercase;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+    background: radial-gradient(ellipse at 50% 25%, #ff7a7a, #d42a2a 55%, #8f1111);
+    box-shadow:
+        0 6px 0 #5e0b0b,
+        0 10px 22px rgba(0, 0, 0, 0.55),
+        0 0 22px rgba(255, 80, 80, 0.4);
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
+}
+
+.maquina__tirar:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.maquina__tirar:active:not(:disabled) {
+    transform: translateY(5px);
+    box-shadow:
+        0 1px 0 #5e0b0b,
+        0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+.maquina__tirar:disabled {
+    cursor: not-allowed;
+    filter: grayscale(0.7) brightness(0.8);
+}
+
+.maquina__tancar {
+    padding: var(--space-3) var(--space-6);
+    border: 1px solid var(--color-border-gold);
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    font-family: var(--font-body);
+    font-weight: 700;
+    color: var(--color-gold-light);
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.maquina__tancar:hover:not(:disabled) {
+    border-color: var(--color-gold);
+    background: rgba(217, 178, 76, 0.12);
+}
+
+.maquina__tancar:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* La taula de premis, plegada */
+.maquina__premis {
+    margin-top: var(--space-4);
+    padding: var(--space-2) var(--space-3);
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--color-border-gold);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
+}
+
+.maquina__premis summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--color-gold-light);
+}
+
+.maquina__premis ul {
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.maquina__premis li {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 0;
+    border-bottom: 1px dashed rgba(217, 178, 76, 0.2);
+}
+
+@keyframes apareix {
+    from { opacity: 0; }
+}
+
+@keyframes entra {
+    from { opacity: 0; transform: translateY(24px) scale(0.92); }
+}
+
+@keyframes bombetes-maquina {
+    to { background-position: 14px 0, -7px 0; }
+}
+
+@keyframes gira {
+    0% { transform: translateY(-18%); filter: blur(1.5px); }
+    50% { transform: translateY(18%); filter: blur(2px); }
+    100% { transform: translateY(-18%); filter: blur(1.5px); }
+}
+
+@keyframes guanya {
+    50% {
+        box-shadow:
+            var(--shadow-inset),
+            0 0 0 3px var(--color-wine-dark),
+            0 0 30px rgba(246, 220, 139, 0.9);
+    }
+}
+
+@keyframes batega {
+    50% { transform: scale(1.08); }
 }
 </style>

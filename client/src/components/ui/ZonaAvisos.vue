@@ -55,11 +55,11 @@ const avisos = useAvisosStore()
   gap: var(--space-2);
   width: 100%;
   padding: var(--space-2) var(--space-3);
-  background: var(--color-surface-raised);
-  border: 2px solid var(--color-border);
+  background: var(--gradient-surface);
+  border: 1px solid var(--color-border-gold);
   border-left-width: 6px;
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card), 0 0 18px rgba(217, 178, 76, 0.18);
   font-size: var(--font-size-sm);
   pointer-events: auto; /* el aviso sí: hay que poder cerrarlo */
 }
