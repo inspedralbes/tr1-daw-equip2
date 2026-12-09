@@ -128,3 +128,17 @@ El servidor valida les dades, comprova que el jugador pertanyi a una sala de ví
 Aquestes propietats es podran utilitzar a RIC-06 per mostrar l'estat dels altres jugadors.
 
 En sortir de la trucada, els tres valors es restableixen a false.
+
+## JOR-06 — Foto de perfil
+
+Els jugadors poden pujar una foto de perfil que es mostra durant les videotrucades quan la càmera està apagada o no està disponible.
+
+- El servidor recupera la foto de la base de dades quan es registra un jugador al Socket.IO.
+- Les dades del jugador inclouen el camp `foto`, de tipus `string` o `null`.
+- `PanelVideo.vue` obté la fotografia i l'estat de la càmera de cada participant.
+- `VideoTile.vue` mostra el vídeo, la fotografia o el text «Sense vídeo».
+- L'element de vídeo es manté actiu perquè l'àudio continuï funcionant amb la càmera apagada.
+
+No s'han afegit nous esdeveniments de senyalització WebRTC.
+
+La pujada de fotografies es realitza mitjançant l'API HTTP, documentada a `doc/api.md`.

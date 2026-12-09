@@ -4,7 +4,7 @@ import { useChatStore } from '@/stores/chat'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useSesionStore } from '@/stores/sesion'
 import { buscarZona } from '@/data/zonas'
-import { enviarMensaje, iniciarSimulacionChat, LONGITUD_MAXIMA } from '@/services/chat'
+import { enviarMensaje, LONGITUD_MAXIMA } from '@/services/chat'
 import { eventBus } from '@/services/eventBus'
 
 const chat = useChatStore()
@@ -78,14 +78,10 @@ function hora(ms) {
   return new Date(ms).toLocaleTimeString('ca', { hour: '2-digit', minute: '2-digit' })
 }
 
-// ⚠️ PROVISIONAL: conversación de prueba hasta MIG-06 (solo en desarrollo).
-let pararSimulacion = () => {}
 onMounted(() => {
-  pararSimulacion = iniciarSimulacionChat()
   bajar()
 })
 onUnmounted(() => {
-  pararSimulacion()
   alDesenfocar() // por si se sale del casino con el cursor en el campo
 })
 </script>

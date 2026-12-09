@@ -16,10 +16,23 @@ La versió 1 del protocol gestiona:
 
 ## 2. Identificació i dades dels jugadors
 
+### 2.1. Connexió amb sessió (MIG-07)
+
+Per connectar-se al Socket.IO cal haver iniciat sessió ([`doc/api.md`](../doc/api.md)). El client envia el token al *handshake*:
+
+```js
+const socket = io(URL_SERVIDOR, { auth: { token } })
+```
+
+- Sense token, o amb un token fals o caducat, el servidor rebutja la connexió: al client arriba `connect_error` amb el missatge `TOKEN_INVALID`.
+- Si el token és vàlid, el servidor sap de quin compte és el socket (`socket.data.usuari = { id, nom }`). D'aquí surten el nom del jugador i el saldo de fitxes.
+
+### 2.2. Dades dels jugadors
+
 Cada jugador registrat tindrà les dades següents:
 
 - `id`: identificador únic generat pel servidor mitjançant `socket.id`.
-- `nombre`: nom del jugador proporcionat pel client.
+- `nombre`: el nom del compte amb què s'ha iniciat sessió.
 - `avatar`: identificador de l'avatar seleccionat.
 - `color`: color del jugador en format hexadecimal.
 - `estado`: estat actual del jugador (`lobby` o `casino`).
@@ -63,8 +76,8 @@ Payload:
 
 El servidor valida les dades rebudes:
 
-- El nom ha de ser una cadena de text d'entre 2 i 20 caràcters, després d'eliminar els espais inicials i finals.
-- No es permeten noms duplicats, sense distingir entre majúscules i minúscules.
+- El nom és **el del compte** de la sessió (MIG-07): el `nombre` que envia el client no es fa servir, perquè ningú es pugui fer passar per un altre.
+- Un mateix compte no pot ser dues vegades dins (p. ex. en dues pestanyes): la segona rep l'error `Ja ets dins del casino en una altra pestanya.`
 - L'avatar ha de ser una cadena de fins a 30 caràcters i només pot contenir lletres minúscules, números i guions.
 - El color ha de tenir el format hexadecimal `#RRGGBB`.
 - Un mateix socket no pot registrar-se més d'una vegada.
@@ -257,6 +270,10 @@ Moviment rebutjat:
   "error": "Motiu del rebuig"
 }
 ```
+Si el servidor rebutja el moviment, el client recupera
+l'última posició acceptada i emet l'esdeveniment
+`jugador:corregir-posicio` pel bus perquè Phaser
+corregeixi la posició del jugador.
 
 ### 3.7. posicionesJugadores
 
@@ -295,13 +312,189 @@ El client actualitza les dades dels jugadors a Pinia i les envia a Phaser mitjan
 
 Phaser interpola les posicions i reprodueix les animacions segons la direcció i l'estat de moviment.
 
+### 3.8. enviarMissatge
 
+**Direcció:** Client → Servidor
+
+Envia un missatge al xat (MIG-06). El panell del xat del client és `PanelChat.vue` (JAN-07).
+
+Payload:
+
+```json
+{
+  "canal": "mesa",
+  "text": "Algú per una partida?"
+}
+```
+
+- `canal`: `general` (tot el casino) o `mesa` (només els de la mateixa zona).
+- `text`: el missatge.
+
+La zona no s'envia: el servidor fa servir la zona on és el jugador.
+
+El servidor valida el missatge abans de repartir-lo:
+
+- El jugador ha d'estar dins del casino.
+- El canal ha de ser `general` o `mesa`. Per escriure a `mesa`, el jugador ha de ser en una zona.
+- Els caràcters de control (salts de línia, tabuladors…) es tornen espais i es treuen els espais de les puntes.
+- El text no pot quedar buit ni passar de 200 caràcters.
+- Com a molt 5 missatges cada 5 segons per jugador.
+
+L'HTML del text no s'escapa al servidor: el client el pinta amb `{{ }}` de Vue, que ja l'escapa. Si s'escapés als dos llocs, un `<` es veuria com `&lt;`. Per això el client no ha de fer servir mai `v-html` amb els missatges.
+
+**Resposta del servidor (ACK):**
+
+Missatge enviat:
+
+```json
+{
+  "ok": true
+}
+```
+
+Missatge rebutjat:
+
+```json
+{
+  "ok": false,
+  "error": "Massa missatges seguits. Espera uns segons."
+}
+```
+
+Els errors ja venen en català per mostrar-los a l'usuari: `Has d'estar dins del casino.`, `Missatge no vàlid.`, `Canal no vàlid.`, `No ets a cap taula.`, `El missatge és buit.`, `Màxim 200 caràcters.` i `Massa missatges seguits. Espera uns segons.`
+
+### 3.9. missatgeXat
+
+**Direcció:** Servidor → Clients
+
+Reparteix un missatge del xat. Si el canal és `general`, arriba a tots els jugadors que són dins del casino. Si és `mesa`, només als que són a la mateixa zona que l'autor. També arriba a l'autor, que el veu com els altres.
+
+Payload:
+
+```json
+{
+  "id": "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "canal": "mesa",
+  "zona": "roulette",
+  "autor": {
+    "id": "socket123",
+    "nombre": "Miguel",
+    "color": "#d4a017"
+  },
+  "text": "Algú per una partida?",
+  "hora": 1796292266000
+}
+```
+
+- `id`: identificador únic del missatge. El client el fa servir per no repetir-lo.
+- `zona`: la zona de l'autor si el canal és `mesa`, o `null` si és `general`.
+- `hora`: el moment en què el servidor l'ha rebut, en mil·lisegons (`Date.now()`).
+
+### 3.10. tirarEscurabutxaques
+
+**Direcció:** Client → Servidor
+
+Fa una tirada a una escurabutxaques (MIG-08). **El resultat el decideix el servidor**, perquè ningú pugui fer trampes canviant el codi del navegador. El client (RIC-07) només fa l'animació dels rodets i s'atura en el resultat que rep.
+
+Payload:
+
+```json
+{
+  "maquina": "slot_01",
+  "aposta": 10
+}
+```
+
+- `maquina`: el nom de la màquina al mapa (`slot_01` a `slot_10`, capa `interactives`).
+- `aposta`: les fitxes que s'hi juguen, un nombre enter de l'1 al 100.
+
+El servidor comprova, per aquest ordre:
+
+- El jugador ha d'estar dins del casino.
+- La màquina ha d'existir.
+- El jugador ha de ser a la zona de les màquines (`slots`). No n'hi ha prou que el client ho digui.
+- L'aposta ha de ser un nombre enter de l'1 al 100.
+- No es pot tirar de nou fins que han passat 2 segons des de l'última tirada, el temps de l'animació dels rodets.
+- El jugador ha de tenir prou fitxes.
+
+Després resta l'aposta, genera els tres rodets a l'atzar (amb `crypto.randomInt`) i suma el premi:
+
+| Resultat | Premi |
+|---|---|
+| Tres 7️⃣ | L'aposta × 50 |
+| Tres ⭐ | L'aposta × 20 |
+| Tres 🔔 | L'aposta × 15 |
+| Tres 🍇 | L'aposta × 10 |
+| Tres 🍋 | L'aposta × 8 |
+| Tres 🍒 | L'aposta × 5 |
+| Dos d'iguals | Es recupera l'aposta |
+| Cap d'igual | Es perd l'aposta |
+
+De mitjana, la màquina torna el 91,7 % del que s'hi aposta.
+
+**Saldo:** és el del compte, a la BD (`usuaris.saldo`): es conserva entre sessions. Un compte nou en té 1000. La tirada primer resta l'aposta amb una operació atòmica (si no n'hi ha prou, no canvia res) i després suma el premi, així que dues tirades alhora no poden gastar més fitxes de les que hi ha. Desar cada tirada a les taules `partides` i `apostes` (per a les estadístiques, JOR-08) encara no està fet.
+
+**Resposta del servidor (ACK):**
+
+Tirada feta:
+
+```json
+{
+  "ok": true,
+  "rodets": ["🍒", "🍒", "🍋"],
+  "premi": 10,
+  "saldo": 1000
+}
+```
+
+- `rodets`: els tres símbols on s'han d'aturar els rodets.
+- `premi`: les fitxes guanyades (0 si es perd).
+- `saldo`: el saldo nou del jugador. El client l'ha de mostrar en lloc del que tenia.
+
+Tirada rebutjada:
+
+```json
+{
+  "ok": false,
+  "error": "La màquina encara gira."
+}
+```
+
+Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no vàlida.`, `Has de ser a prop d'una màquina.`, `L'aposta ha de ser un nombre enter entre 1 i 100.`, `La màquina encara gira.` i `No tens prou fitxes.`
+
+**Funcionament del client (RIC-07):**
+
+- Quan el jugador s'apropa a una màquina,
+  es mostra el text `Prem E`.
+- En prémer E, Phaser emet l'esdeveniment
+  `slot:obrir` amb l'identificador de la màquina.
+- Vue obre la finestra de l'escurabutxaques
+  i bloqueja els controls de moviment.
+- El jugador selecciona l'aposta i inicia la tirada.
+- El client envia `tirarEscurabutxaques` al servidor
+  i inicia l'animació dels rodets.
+- L'animació té una durada mínima de dos segons.
+- Durant la tirada no es pot modificar l'aposta,
+  tornar a tirar ni tancar la finestra.
+- Els rodets s'aturen en el resultat rebut del servidor.
+- Es mostra el premi i s'actualitza el saldo a Pinia.
+- Si la tirada és rebutjada, es mostra l'error.
+- Si no es pot confirmar la tirada, s'avisa el
+  jugador que comprovi el saldo.
+- En tancar la finestra, es recuperen els controls
+  de moviment.
+
+**Esdeveniment del bus:**
+
+| Esdeveniment | Direcció | Dades |
+|---|---|---|
+| `slot:obrir` | Phaser → Vue | Identificador de la màquina |
 
 ## 4. Flux de connexió i registre
 
-1. El client estableix una connexió amb el servidor Socket.IO.
-2. El servidor detecta la connexió mitjançant l'esdeveniment intern `connection`.
-3. El client envia `registrarJugador` amb el nom, l'avatar i el color.
+1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.
+2. El client estableix una connexió amb el servidor Socket.IO amb el token al *handshake*. Si el token no és vàlid, la connexió es rebutja (`TOKEN_INVALID`).
+3. El client envia `registrarJugador` amb l'avatar i el color. El nom és el del compte.
 4. El servidor valida les dades rebudes.
 5. Si les dades són correctes, crea i emmagatzema el jugador.
 6. El servidor envia `listaJugadores` al jugador que acaba de registrar-se.
@@ -317,8 +510,67 @@ Phaser interpola les posicions i reprodueix les animacions segons la direcció i
 4. Si estava registrat, l'elimina de la llista de jugadors connectats.
 5. El servidor emet `jugadorDesconectado` a la resta de jugadors registrats.
 
-## 6. Consideracions generals
+## 6. Zones, ocupació i proximitat al bar (MIG-05)
 
+El servidor carrega les zones i les seves capacitats directament de la capa
+`zones` del mapa de Tiled (`client/public/assets/maps/casino.json`).
+
+Quan un jugador canvia de zona, el servidor emet:
+
+- `jugadorEntraZona`: informa que un jugador entra en una zona. Inclou
+  les dades públiques del jugador i el nom de la zona.
+- `jugadorSaleZona`: informa que un jugador surt d'una zona. Inclou
+  l'identificador, el nom del jugador i la zona que abandona.
+- `ocupacionZonaActualizada`: informa de la llista de jugadors presents,
+  l'ocupació actual i la capacitat màxima de la zona.
+
+El servidor comprova la capacitat abans de permetre l'entrada. Si la zona
+és plena, rebutja el moviment mitjançant l'ACK amb `ok: false`.
+
+**Proximitat al bar:**
+
+El servidor calcula la distància entre el jugador i el rectangle del bar.
+Es considera que un jugador és a prop quan es troba a 100 píxels o menys.
+
+- `jugadorCercaBar`: s'emet quan el jugador entra al radi de proximitat.
+  Inclou l'identificador, el nom i la distància.
+- `jugadorSaleCercaBar`: s'emet quan el jugador surt del radi de proximitat.
+  Inclou l'identificador, el nom i la distància.
+
+Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
+
+### 6.1. Visualització de les zones i ocupació (RIC-05)
+
+Quan el jugador entra en una zona, Phaser ressalta
+la zona i mostra el seu nom. Quan en surt, deixa
+de ressaltar-la.
+
+L'ocupació es calcula a partir de les dades dels
+jugadors rebudes del servidor i guardades a Pinia.
+
+Cada zona mostra l'ocupació actual i la capacitat
+màxima (per exemple, 3/6).
+
+Quan una zona és plena, es mostra el text `Plena`
+en vermell. El servidor és el responsable de
+permetre o rebutjar l'entrada a la zona.
+
+**Esdeveniments del bus:**
+
+| Esdeveniment | Direcció | Dades |
+|---|---|---|
+| `zona:actual` | Vue → Phaser | Identificador de zona o `null` |
+| `zones:ocupacio` | Vue → Phaser | Ocupació de cada zona |
+| `zona:entrada` | Vue → Bus | Identificador de zona |
+| `zona:sortida` | Vue → Bus | Identificador de zona |
+| `jugador:corregir-posicio` | Servei Socket.IO → Phaser | `{ x, y }` |
+
+Els esdeveniments d'entrada i sortida només
+s'emeten quan el jugador canvia de zona.
+
+## 7. Consideracions generals
+
+- Només es pot connectar al Socket.IO qui ha iniciat sessió: el token va al *handshake* (MIG-07).
 - El servidor és l'autoritat sobre la informació dels jugadors connectats.
 - Els identificadors dels jugadors sempre els genera el servidor.
 - Els clients no poden registrar identificadors propis.
@@ -330,9 +582,107 @@ Phaser interpola les posicions i reprodueix les animacions segons la direcció i
 - El client espera un màxim de 5 segons la resposta del servidor abans de considerar que la petició ha fallat.
 - Les posicions dels jugadors es difonen en lots cada 100 ms.
 - Només es processen els moviments dels jugadors que es troben dins del casino.
+- Només poden fer servir el xat els jugadors que es troben dins del casino.
+- Els resultats dels jocs (de moment, l'escurabutxaques) els decideix sempre el servidor.
 
-## 7. Versionat
+## 8. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 
-Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, i la sincronització dels moviments en temps real.
+Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real, el xat general i de taula, i l'escurabutxaques.
+
+
+## 9. Credencials temporals TURN (RIC-13)
+
+### 9.1. GET /api/turn-credentials
+
+Retorna els servidors STUN i TURN amb les credencials
+temporals necessàries per establir les videotrucades.
+
+Només els jugadors amb una sessió vàlida poden
+sol·licitar aquestes credencials (MIG-07).
+
+**Capçalera de la petició:**
+
+```http
+Authorization: Bearer <token>
+```
+
+**Resposta del servidor (200):**
+
+```json
+{
+    "iceServers": [
+        {
+            "urls": "stun:g2.daw.inspedralbes.cat:3478"
+        },
+        {
+            "urls": [
+                "turn:g2.daw.inspedralbes.cat:3478?transport=udp",
+                "turn:g2.daw.inspedralbes.cat:3478?transport=tcp",
+                "turns:g2.daw.inspedralbes.cat:5349?transport=tcp"
+            ],
+            "username": "1796835606:Ricardo",
+            "credential": "contrasenya_generada"
+        }
+    ]
+}
+```
+
+**Generació de les credencials:**
+
+- L'usuari té el format `caducitat:nom`.
+- El nom s'obté de la sessió autenticada.
+- La caducitat s'expressa en segons Unix.
+- Les credencials caduquen al cap de 86400 segons
+  (24 hores).
+- La contrasenya es calcula amb HMAC-SHA1 i Base64.
+- El secret s'obté de la variable d'entorn `TURN_SECRET`.
+- El servidor TURN es configura amb `TURN_HOST`.
+- El valor per defecte de `TURN_HOST` és
+  `g2.daw.inspedralbes.cat`.
+- El realm de coturn és `g2.daw.inspedralbes.cat`.
+- El secret no s'envia mai al client ni es guarda al codi.
+
+**Entorn local:**
+
+Si no hi ha `TURN_SECRET`, l'endpoint retorna només STUN.
+
+```json
+{
+    "iceServers": [
+        {
+            "urls": "stun:g2.daw.inspedralbes.cat:3478"
+        }
+    ]
+}
+```
+
+**Codis de resposta:**
+
+- 200: Credencials generades correctament o només STUN
+  si no hi ha secret configurat.
+- 401: El jugador no té una sessió vàlida.
+- 500: Error en la generació de les credencials.
+
+**Resposta del servidor (401):**
+
+```json
+{
+    "error": "Sessió no vàlida o caducada.",
+    "codigo": "TOKEN_INVALID"
+}
+```
+
+**Resposta del servidor (500):**
+
+```json
+{
+    "error": "No es poden generar les credencials TURN"
+}
+```
+
+**Pendent:**
+
+- Confirmar la durada de les credencials amb en Hugo.
+- Validar les credencials amb el servidor coturn real.

@@ -1,16 +1,31 @@
 <script setup>
-import { ref, watchEffect } from 'vue'
+import { ref, watchEffect, computed } from 'vue'
+import { URL_SERVIDOR } from '@/services/config'
 
 const props = defineProps({
-  /** MediaStream o null si encara no hi ha vídeo */
   stream: { type: Object, default: null },
   nom: { type: String, default: '' },
   estat: { type: String, default: '' },
-  /** El vídeo propi es veu sense so, perquè no soni l'eco */
   local: { type: Boolean, default: false },
+  foto: { type: String, default: null },
+  camaraActiva: { type: Boolean, default: true },
 })
 
 const video = ref(null)
+
+// Comprovar si podem mostrar el vídeo.
+const mostrarVideo = computed(() => {
+  return props.camaraActiva &&
+    props.stream &&
+    props.stream.getVideoTracks().length > 0
+})
+
+// Construir l'adreça de la foto de perfil.
+const fotoUrl = computed(() => {
+  if (!props.foto) return null
+
+  return `${URL_SERVIDOR}${props.foto}`
+})
 
 watchEffect(() => {
   if (!video.value) return
@@ -21,8 +36,24 @@ watchEffect(() => {
 
 <template>
   <figure class="tile">
-    <video ref="video" class="tile__video" autoplay playsinline />
-    <p v-if="!stream" class="tile__buit">Sense vídeo</p>
+    <video
+      ref="video"
+      class="tile__video"
+      autoplay
+      playsinline
+    />
+
+    <div v-if="!mostrarVideo" class="tile__buit">
+      <img
+        v-if="fotoUrl"
+        :src="fotoUrl"
+        :alt="'Foto de ' + nom"
+        class="tile__foto"
+      />
+
+      <span v-else>Sense vídeo</span>
+    </div>
+
     <figcaption class="tile__peu">
       <span>{{ nom }}</span>
       <span v-if="estat" class="tile__estat">{{ estat }}</span>
@@ -54,6 +85,13 @@ watchEffect(() => {
   place-items: center;
   margin: 0;
   color: var(--color-text-muted);
+  background: var(--color-surface-raised);
+}
+
+.tile__foto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .tile__peu {

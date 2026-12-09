@@ -1,7 +1,10 @@
 /* global process */
 import { io } from 'socket.io-client';
+import { URL_SERVIDOR, crearCompte } from './test-comptes.mjs';
 
-const socket = io('http://localhost:3000');
+// Des de MIG-07, per connectar-se cal haver iniciat sessió: es crea un compte de prova.
+const { token } = await crearCompte('PruebaEstado');
+const socket = io(URL_SERVIDOR, { auth: { token } });
 
 socket.on('connect', () => {
     console.log('Conectado:', socket.id);

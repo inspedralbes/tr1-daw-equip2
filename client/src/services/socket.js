@@ -7,6 +7,7 @@ import EVENTOS from './eventos'
 import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
+import { eventBus } from './eventBus.js'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
 export const socket = io(URL_SERVIDOR, { autoConnect: false })
@@ -76,9 +77,7 @@ export function desconectar() {
   useJugadoresStore().vaciar()
   useChatStore().vaciar()
 
-  clearTimeout(temporizadorMovimiento)
-  temporizadorMovimiento = null
-  ultimaPosicion = null
+  limpiarMovimiento()
 }
 
 // Envía un evento al servidor. Usar siempre las constantes de EVENTOS.
@@ -99,8 +98,16 @@ export function emitirConRespuesta(evento, datos, esperaMs = 5000) {
 }
 
 // Solicita al servidor cambiar el estado del jugador y espera su confirmación.
-export function actualizarEstado(estado) {
-  return emitirConRespuesta(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado })
+export async function actualizarEstado(estado) {
+    const respuesta = await emitirConRespuesta(
+        EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, { estado }
+    )
+
+    if (respuesta.ok) {
+        limpiarMovimiento()
+    }
+
+    return respuesta
 }
 
 // Envía un mensaje al chat y espera la confirmación del servidor (JAN-07).
@@ -109,21 +116,84 @@ export function enviarMensaje(canal, texto) {
   return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
 }
 
+// Enviem la tirada al servidor i esperem el resultat (RIC-07).
+export function tirarEscurabutxaques(maquina, aposta) {
+    return emitirConRespuesta(EVENTOS.TIRAR_ESCURABUTXAQUES, {
+        maquina,
+        aposta
+    })
+}
+
 let ultimaPosicion = null
 let temporizadorMovimiento = null
+let ultimaPosicionValida = null
+
+let generacionMovimiento = 0
+
+// Limpiamos los datos del movimiento.
+function limpiarMovimiento() {
+    generacionMovimiento++
+
+    clearTimeout(temporizadorMovimiento)
+    temporizadorMovimiento = null
+    ultimaPosicion = null
+    ultimaPosicionValida = null
+}
 
 // Enviamos la posición del jugador .
 export function actualizarPosicion(posicion) {
+
+  // Guardamos la posición inicial confirmada por el servidor.
+  if (ultimaPosicionValida === null) {
+      const jugador = useJugadoresStore().buscar(socket.id)
+
+      if (jugador && Number.isFinite(jugador.x) && Number.isFinite(jugador.y)) {
+          ultimaPosicionValida = {
+              x: jugador.x,
+              y: jugador.y
+          }
+      }
+  }
     ultimaPosicion = posicion
 
     if (temporizadorMovimiento !== null) return
 
-    temporizadorMovimiento = setTimeout(() => {
-        if (socket.connected) {
-            emitir(EVENTOS.ACTUALIZAR_POSICION_JUGADOR, ultimaPosicion)
-        }
+    const generacion = generacionMovimiento
+    temporizadorMovimiento = setTimeout(async () => {
+        const posicionEnviada = ultimaPosicion
+        ultimaPosicion = null
 
-        temporizadorMovimiento = null
+        try {
+            if (socket.connected) {
+                const respuesta = await emitirConRespuesta(
+                    EVENTOS.ACTUALIZAR_POSICION_JUGADOR,
+                    posicionEnviada
+                )
+
+                if (generacion !== generacionMovimiento) return
+
+                if (respuesta.ok) {
+                    ultimaPosicionValida = posicionEnviada
+                } else {
+                    console.warn(respuesta.error)
+                    if (ultimaPosicionValida) {
+                      ultimaPosicion = null
+                      eventBus.emit('jugador:corregir-posicio', ultimaPosicionValida)
+                    }
+                }
+            }
+        } catch (error) {
+            console.warn(error)
+        }
+       finally {
+            if (generacion === generacionMovimiento) {
+                temporizadorMovimiento = null
+
+                if (ultimaPosicion !== null && socket.connected) {
+                    actualizarPosicion(ultimaPosicion)
+                }
+            }
+        }
     }, 100)
 }
 
