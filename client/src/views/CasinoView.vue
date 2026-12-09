@@ -11,6 +11,7 @@ import { eventBus } from '@/services/eventBus'
 import { useVideoZona } from '@/composables/useVideoZona'
 import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
+import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
 
 const router = useRouter()
@@ -171,6 +172,9 @@ onUnmounted(() => {
       @sortir="sortir"
     />
 
+    <!-- Baix al mig: el blackjack. Surt sol a la zona de les taules -->
+    <PanelBlackjack class="casino__blackjack" />
+
     <!-- Dreta: el xat translúcid (JAN-07), es veu el joc a través -->
     <PanelChat ref="xat" class="casino__xat" />
   </div>
@@ -217,6 +221,7 @@ onUnmounted(() => {
    El modal de l'escurabutxaques té z-index 1000 i queda per sobre de tot. */
 .casino__esquerra,
 .casino__video,
+.casino__blackjack,
 .casino__xat {
   position: relative;
   z-index: 1;
@@ -330,6 +335,28 @@ onUnmounted(() => {
   max-width: 100%;
 }
 
+/* Blackjack: targeta de vidre a baix al mig (el jugador va al centre, a sobre) */
+.casino__blackjack {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  justify-self: center;
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-glass-strong);
+  backdrop-filter: var(--blur-glass);
+  border: 1px solid var(--color-border-gold);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.casino__blackjack :deep(h2) {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-md);
+}
+
 /* Xat obert: tota l'alçada de la dreta. Plegat: només la capçalera. */
 .casino__xat {
   grid-column: 3;
@@ -369,13 +396,18 @@ onUnmounted(() => {
     order: 2;
   }
 
-  .casino__xat {
+  .casino__blackjack {
     order: 3;
+    width: auto;
+  }
+
+  .casino__xat {
+    order: 4;
     height: auto;
   }
 
   .casino__presents {
-    order: 4;
+    order: 5;
     overflow: visible;
   }
 
