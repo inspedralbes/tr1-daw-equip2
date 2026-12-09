@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { eventBus } from '../services/eventBus.js';
 import { Multiplayer } from './Multiplayer.js';
 
+const RADI_PROXIMITAT = 130;
+
 export class CasinoScene extends Phaser.Scene {
 
     constructor() {super('CasinoScene');
@@ -233,6 +235,18 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('controls:bloquejar', this.rebreControls);
         });
 
+        // Creem l'àrea de proximitat del jugador.
+        this.areaProximitat = this.add.circle(
+            this.jugador.x,
+            this.jugador.y,
+            RADI_PROXIMITAT,
+            0x00ff00,
+            0.08
+        );
+
+        this.areaProximitat.setStrokeStyle(2, 0x00ff00, 0.5);
+        this.areaProximitat.setDepth(1);
+        this.jugador.setDepth(2);
 
     }
     //Obtenim les propietats dels objectes de Tiled
@@ -361,6 +375,9 @@ export class CasinoScene extends Phaser.Scene {
         this.multijugador.actualitzar();
 
         this.comprovarProximitat();
+
+        // Actualitzem la posició de l'àrea de proximitat.
+        this.areaProximitat.setPosition(this.jugador.x, this.jugador.y);
 
     }
 }

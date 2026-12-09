@@ -1,4 +1,5 @@
 import { eventBus } from '../services/eventBus.js';
+import Phaser from 'phaser';
 
 export class Multiplayer {
 
@@ -82,6 +83,7 @@ export class Multiplayer {
 
     // Detectem els canvis del jugador local
     actualitzar() {
+        this.actualitzarEspai();
         const s = this.scene;
 
         const pos = {
@@ -96,6 +98,24 @@ export class Multiplayer {
         if (signatura !== this.ultimaPosicio) {
             this.ultimaPosicio = signatura;
             eventBus.emit('jugador-mogut-local', pos);
+        }
+    }
+
+    // Comprovem i ressaltem els jugadors propers.
+    actualitzarEspai() {
+        const s = this.scene;
+        const j = s.jugador;
+
+        for (const c of this.remots.values()) {
+            const distancia = Phaser.Math.Distance.Between(
+                j.x, j.y, c.grup.x, c.grup.y
+            );
+
+            if (distancia <= s.areaProximitat.radius) {
+                c.nom.setColor('#00ff00');
+            } else {
+                c.nom.setColor('#ffffff');
+            }
         }
     }
 
