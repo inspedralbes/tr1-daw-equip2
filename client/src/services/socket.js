@@ -8,6 +8,7 @@ import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
 import { useConexionStore } from '@/stores/conexion'
+import { useRuletaStore } from '@/stores/ruleta'
 import { eventBus } from './eventBus.js'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
@@ -46,6 +47,10 @@ function registrarEscuchas() {
   socket.on('connect', () => conexion.alConectar())
   socket.on('disconnect', (motivo) => conexion.alDesconectar(motivo))
   socket.io.on('reconnect_attempt', (numero) => conexion.alReintentar(numero))
+
+  // Ruleta (JAN-09): el estado entero de la ronda de mi mesa.
+  const ruleta = useRuletaStore()
+  socket.on(EVENTOS.ESTAT_RULETA, (estado) => ruleta.establecer(estado))
 
 }
 
@@ -122,6 +127,12 @@ export async function actualizarEstado(estado) {
 // canal: 'general' (todo el casino) o 'mesa' (los de mi zona). La zona la decide el servidor.
 export function enviarMensaje(canal, texto) {
   return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
+}
+
+// Apuesta en la ruleta y espera la confirmación del servidor (JAN-09).
+// apuesta: { tipus, valor, quantitat }
+export function apostarRuleta(apuesta) {
+  return emitirConRespuesta(EVENTOS.APOSTAR_RULETA, apuesta)
 }
 
 // Enviem la tirada al servidor i esperem el resultat (RIC-07).
