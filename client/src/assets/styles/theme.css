@@ -73,6 +73,12 @@
   --shadow-inset: inset 0 2px 8px rgba(0, 0, 0, 0.6);
   --text-glow-gold: 0 0 14px rgba(246, 220, 139, 0.45), 0 2px 0 #4d370c;
 
+  /* Vidre: panells translúcids damunt del joc (xat, presents, vídeo) */
+  --color-glass: rgba(5, 22, 14, 0.38);
+  --color-glass-strong: rgba(5, 22, 14, 0.8);
+  --color-glass-item: rgba(18, 48, 36, 0.78);
+  --blur-glass: blur(3px) saturate(1.1);
+
   --transition-fast: 140ms ease-out;
   --transition: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

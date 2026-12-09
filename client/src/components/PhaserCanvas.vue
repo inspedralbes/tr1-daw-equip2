@@ -172,6 +172,9 @@ onMounted(() => {
     width: 800,
     height: 600,
     parent: gameContainer.value,
+    // pantalla gran: el canvas fa la mida del contenidor i es refà si canvia
+    // (finestra, pantalla completa...). el zoom el calcula CasinoScene.
+    scale: { mode: Phaser.Scale.RESIZE },
     backgroundColor: '#05110b', // el fons del tema: si la càmera arriba a la vora del mapa, no es veu una franja grisa
     pixelArt: true,
     physics: {
@@ -207,7 +210,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="gameContainer"></div>
+  <div ref="gameContainer" class="joc"></div>
 
   <div v-if="maquinaActiva" class="modal-overlay">
     <div class="maquina" role="dialog" aria-modal="true" aria-labelledby="maquina-titol">
@@ -295,6 +298,12 @@ onUnmounted(() => {
   </div>
 </template>
 <style scoped>
+/* Phaser (Scale.RESIZE) mesura aquest div: ha d'omplir el pare */
+.joc {
+    width: 100%;
+    height: 100%;
+}
+
 .modal-overlay {
     position: fixed;
     inset: 0;

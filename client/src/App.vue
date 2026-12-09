@@ -1,5 +1,5 @@
 <script setup>
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
 import AvisoConexion from '@/components/ui/AvisoConexion.vue'
 import { useSesionStore } from '@/stores/sesion'
@@ -7,10 +7,13 @@ import { useSesionStore } from '@/stores/sesion'
 // JAN-13: ya no hace falta la navegación temporal (el flujo real lleva de una vista a otra
 // y el router no deja saltárselo). En su lugar, la cabecera dice con qué cuenta estás.
 const sesion = useSesionStore()
+
+// el casino porta meta.pantallaCompleta: sense marges, el joc ocupa la finestra
+const route = useRoute()
 </script>
 
 <template>
-  <div class="app-layout">
+  <div class="app-layout" :class="{ 'app-layout--complet': route.meta.pantallaCompleta }">
     <header class="app-header">
       <RouterLink :to="{ name: 'entrada' }" class="app-logo">
         <span class="app-logo__pal" aria-hidden="true">♠</span>
@@ -137,5 +140,27 @@ const sesion = useSesionStore()
   max-width: 1600px;
   margin: 0 auto;
   padding: var(--space-6) var(--space-4);
+}
+
+/* casino: la pàgina fa just l'alçada de la finestra i el joc omple la resta,
+   així no hi ha scroll i el mapa es veu sencer */
+.app-layout--complet {
+  height: 100vh;
+  height: 100dvh; /* al mòbil no compta la barra del navegador */
+}
+
+.app-layout--complet .app-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+}
+
+/* en pantalles estretes el casino va en columna i la pàgina torna a fer scroll */
+@media (max-width: 900px) {
+  .app-layout--complet {
+    height: auto;
+  }
 }
 </style>

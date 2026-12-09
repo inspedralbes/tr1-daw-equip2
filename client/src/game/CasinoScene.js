@@ -2,6 +2,10 @@ import Phaser from 'phaser';
 import { eventBus } from '../services/eventBus.js';
 import { Multiplayer } from './Multiplayer.js';
 
+// Píxels de mapa que es veuen d'alt, sigui quina sigui la mida de la pantalla
+// (abans el canvas era fix de 800x600)
+const ALCADA_VISIBLE = 600;
+
 export class CasinoScene extends Phaser.Scene {
 
     constructor() {super('CasinoScene');
@@ -128,6 +132,37 @@ export class CasinoScene extends Phaser.Scene {
         // Fem que la càmera segueixi el jugador
         this.cameras.main.startFollow(this.jugador);
 
+        // Pantalla gran: el canvas canvia de mida (Scale.RESIZE), així que la càmera
+        // es recalcula cada cop. margeDret = px de pantalla que tapa el xat translúcid
+        // (ho envia CasinoView). Es veuen uns ALCADA_VISIBLE px de mapa d'alt i mai
+        // més que el mapa sencer a la part lliure (si no, sortiria el fons del costat).
+        this.margeDret = 0;
+        this.ajustarCamara = () => {
+            const { width, height } = this.scale.gameSize;
+            const lliure = Math.max(1, width - this.margeDret);
+            const zoom = Math.max(
+                height / ALCADA_VISIBLE,
+                lliure / map.widthInPixels,
+                height / map.heightInPixels
+            );
+            const tapat = this.margeDret / zoom; // el mateix, en px de mapa
+
+            this.cameras.main.setZoom(zoom);
+            // la càmera pot passar del mapa per la dreta el que tapa el xat,
+            // així la vora dreta del mapa no queda mai amagada a sota
+            this.cameras.main.setBounds(0, 0, map.widthInPixels + tapat, map.heightInPixels);
+            // i el jugador queda al mig de la part que no tapa el xat
+            this.cameras.main.setFollowOffset(-tapat / 2, 0);
+        };
+        this.ajustarCamara();
+        this.scale.on('resize', this.ajustarCamara);
+
+        this.rebreMargeDret = (px) => {
+            this.margeDret = Math.max(0, Number(px) || 0);
+            this.ajustarCamara();
+        };
+        eventBus.on('joc:marge-dret', this.rebreMargeDret);
+
         // Configurem els controls del teclat
         this.cursors = this.input.keyboard.createCursorKeys();
         this.teclesWASD = this.input.keyboard.addKeys('W,A,S,D');
@@ -216,6 +251,8 @@ export class CasinoScene extends Phaser.Scene {
 
         // Eliminem els listeners quan es destrueix l'escena.
         this.events.once('shutdown', () => {
+            this.scale.off('resize', this.ajustarCamara);
+            eventBus.off('joc:marge-dret', this.rebreMargeDret);
             eventBus.off('perfil:local', this.rebrePerfil);
             eventBus.off('zona:actual', this.rebreZona);
             eventBus.off('zones:ocupacio', this.rebreOcupacio);
@@ -225,6 +262,8 @@ export class CasinoScene extends Phaser.Scene {
         });
 
         this.events.once('destroy', () => {
+            this.scale.off('resize', this.ajustarCamara);
+            eventBus.off('joc:marge-dret', this.rebreMargeDret);
             eventBus.off('perfil:local', this.rebrePerfil);
             eventBus.off('zona:actual', this.rebreZona);
             eventBus.off('zones:ocupacio', this.rebreOcupacio);
