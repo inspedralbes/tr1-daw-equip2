@@ -93,8 +93,8 @@ export function useAvisosCasino({ confirmada }) {
   })
 
   // ── 5. Premio gordo ──
-  // ⚠️ Nadie lo emite todavía: lo emitirán la tragaperras (RIC-07) o la ruleta (MIG-09 / JAN-09).
-  // Propuesta para el bus: eventBus.emit('premi:gran', { nombre, fichas })
+  // Lo emiten la tragaperras (PhaserCanvas.vue) y la ruleta (stores/ruleta.js):
+  // eventBus.emit('premi:gran', { nombre, fichas })
   function alGanarPremio({ nombre, fichas }) {
     if (fichas < PREMIO_GRANDE) return
     const quien = nombre === sesion.nombre ? 'Has' : `${nombre} ha`
