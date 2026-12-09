@@ -10,6 +10,7 @@ import { actualizarEstado } from '@/services/socket'
 import { useVideoZona } from '@/composables/useVideoZona'
 import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
+import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
 
 const router = useRouter()
@@ -82,6 +83,9 @@ onUnmounted(() => {
     <p v-if="error" role="alert">
       {{ error }}
     </p>
+
+    <!-- Blackjack: surt sol a la zona de les taules -->
+    <PanelBlackjack class="casino__video" />
     </div>
 
     <!-- Columna derecha: quién hay y el chat (JAN-07) -->
