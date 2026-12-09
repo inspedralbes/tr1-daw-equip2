@@ -109,6 +109,17 @@ const SPAWN = {
   y: puntoSpawn.y
 };
 
+// Punto de reserva en el pasillo de encima de la recepción: si la recepción
+// está llena, el jugador aparece aquí en vez de quedarse fuera del casino.
+// Es opcional: si no está en el mapa, vale null.
+const puntoPasillo = capaSpawn.objects.find(
+  objeto => objeto.name === 'spawnPassadis'
+);
+
+const SPAWN_PASILLO = puntoPasillo
+  ? { x: puntoPasillo.x, y: puntoPasillo.y }
+  : null;
+
 const ANCHO_MAPA = mapa.width * mapa.tilewidth;
 const ALTO_MAPA = mapa.height * mapa.tileheight;
 
@@ -132,6 +143,7 @@ function posicionValida(x, y) {
 module.exports = {
   ZONAS,
   SPAWN,
+  SPAWN_PASILLO,
   MESAS_RULETA,
   obtenerZona,
   obtenerMesaRuleta,

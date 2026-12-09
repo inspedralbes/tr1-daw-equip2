@@ -1,6 +1,6 @@
 const { usuaris } = require('../../db');
 const EVENTOS = require('../../shared/eventos');
-const { SPAWN, ZONAS, obtenerZona } = require('../../shared/zonas');
+const { SPAWN, SPAWN_PASILLO, ZONAS, obtenerZona } = require('../../shared/zonas');
 
 const jugadores = new Map();
 
@@ -33,6 +33,33 @@ function puedeEntrarZona(nombreZona, idJugador) {
   ).length;
 
   return ocupantes < zona.capacidad;
+}
+
+// Elige dónde aparece el jugador al entrar al casino: en la recepción si hay
+// sitio y, si está llena, en el pasillo de al lado (así nadie se queda fuera
+// aunque el casino tenga sitio). Devuelve { x, y, zona } o null si no puede entrar.
+function elegirPuntoEntrada(idJugador) {
+  const zonaSpawn = obtenerZona(SPAWN.x, SPAWN.y);
+
+  if (zonaSpawn && puedeEntrarZona(zonaSpawn.nombre, idJugador)) {
+    return { x: SPAWN.x, y: SPAWN.y, zona: zonaSpawn.nombre };
+  }
+
+  if (!SPAWN_PASILLO) return null;
+
+  // El pasillo no es ninguna zona, pero si un día se mueve el punto dentro
+  // de una, también respetamos su aforo.
+  const zonaPasillo = obtenerZona(SPAWN_PASILLO.x, SPAWN_PASILLO.y);
+
+  if (zonaPasillo && !puedeEntrarZona(zonaPasillo.nombre, idJugador)) {
+    return null;
+  }
+
+  return {
+    x: SPAWN_PASILLO.x,
+    y: SPAWN_PASILLO.y,
+    zona: zonaPasillo ? zonaPasillo.nombre : null
+  };
 }
 
 // Informa de la entrada o salida y actualiza la ocupación.
@@ -226,9 +253,9 @@ function configurarJugadores(io, socket) {
     const zonaAnterior = jugador.zona;
 
     if (datos.estado === 'casino') {
-      const zonaSpawn = obtenerZona(SPAWN.x, SPAWN.y);
+      const entrada = elegirPuntoEntrada(socket.id);
 
-      if (!zonaSpawn || !puedeEntrarZona(zonaSpawn.nombre, socket.id)) {
+      if (!entrada) {
         return responderEstado({
           ok: false,
           error: 'La recepció està plena.'
@@ -236,9 +263,9 @@ function configurarJugadores(io, socket) {
       }
 
       jugador.estado = 'casino';
-      jugador.x = SPAWN.x;
-      jugador.y = SPAWN.y;
-      jugador.zona = zonaSpawn.nombre;
+      jugador.x = entrada.x;
+      jugador.y = entrada.y;
+      jugador.zona = entrada.zona;
       jugador.direccio = 'avall';
       jugador.movent = false;
     } else {
