@@ -14,7 +14,7 @@ import { useAvisosCasino } from '@/composables/useAvisosCasino'
 
 const router = useRouter()
 const errorSalida = ref('')
-const { local, remots, dins, confirmada, error, sortir } = useVideoZona()
+const { local, remots, dins, error, estatIce, sortir } = useVideoZona()
 
 // Avisos de zona, llamada, mesa, casino y premios (JAN-11).
 useAvisosCasino({ confirmada })
@@ -75,6 +75,7 @@ onUnmounted(() => {
       v-if="dins"
       :local="local"
       :remots="remots"
+      :estat-ice="estatIce"
       class="casino__video"
       @sortir="sortir"
     />

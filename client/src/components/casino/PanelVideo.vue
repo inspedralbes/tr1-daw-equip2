@@ -13,6 +13,7 @@ const jugadores = useJugadoresStore()
 const props = defineProps({
   local: { type: Object, default: null },
   remots: { type: Array, default: () => [] },
+  estatIce: { type: String, default: '' },
 })
 
 const tieneMicro = computed(() => {
@@ -29,6 +30,9 @@ const emit = defineEmits(['sortir'])
 <template>
   <section class="panel-video">
     <h2>Videotrucada</h2>
+    <p v-if="estatIce" class="estat-ice">
+      {{ estatIce }}
+    </p>
     <div class="estat-video">
   <span v-if="!tieneMicro" class="desactivat">
     Micròfon no disponible
@@ -60,7 +64,9 @@ const emit = defineEmits(['sortir'])
     :key="remot.id"
     :stream="remot.stream"
     :nom="remot.nom"
-    :estat="remot.estat"
+    :estat="remot.tipusConnexio
+  ? remot.estat + ' · ' + remot.tipusConnexio
+  : remot.estat
     :foto="jugadores.buscar(remot.id)?.foto"
     :camara-activa="jugadores.buscar(remot.id)?.camaraActiva ?? false"
      />
@@ -124,5 +130,10 @@ const emit = defineEmits(['sortir'])
   justify-content: center;
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+.estat-ice {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-3);
 }
 </style>

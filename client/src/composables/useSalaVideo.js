@@ -28,7 +28,7 @@ const ESTATS = {
   closed: 'tancada',
 }
 
-export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
+  export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIceServers = null, } = {}) {
   const local = ref(null) // el nostre stream (null si no tenim càmera ni micro)
   const remots = ref([]) // [{ id, nom, stream, estat }]
   const dins = ref(false)
@@ -40,6 +40,9 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE } = {}) {
   let streamLocal = null
   let intentTrucada = 0
 
+  let servidorsIce = iceServers
+
+  const estatIce = ref('')
   // ---------- Mitjans locals ----------
 
 async function obrirMitjans(intent) {
@@ -77,14 +80,61 @@ async function obrirMitjans(intent) {
     const remot = remots.value.find((r) => r.id === id)
     if (remot) Object.assign(remot, canvis)
   }
+// Detectar si la connexió utilitza TURN o és directa.
+async function comprovarTipusConnexio(id, pc) {
+  try {
+    const estadistiques = await pc.getStats()
 
+    // Comprovar que la connexió encara existeix.
+    if (connexions.get(id)?.pc !== pc) return
+    if (pc.connectionState !== 'connected') return
+
+    let tipusConnexio = ''
+
+    estadistiques.forEach((informe) => {
+      if (informe.type !== 'transport') return
+      if (!informe.selectedCandidatePairId) return
+
+      const parella = estadistiques.get(
+        informe.selectedCandidatePairId
+      )
+
+      if (!parella) return
+
+      const candidatLocal = estadistiques.get(
+        parella.localCandidateId
+      )
+
+      const candidatRemot = estadistiques.get(
+        parella.remoteCandidateId
+      )
+
+        if (!candidatLocal?.candidateType ||
+            !candidatRemot?.candidateType) return
+
+        if (candidatLocal.candidateType === 'relay' ||
+            candidatRemot.candidateType === 'relay') {
+          tipusConnexio = 'TURN'
+        } else if (tipusConnexio !== 'TURN') {
+          tipusConnexio = 'Directa'
+        }
+      })
+
+      actualitza(id, {
+        tipusConnexio: tipusConnexio || 'Desconeguda',
+      })
+    } catch {
+      // Si no podem obtenir les estadístiques,
+      // la videotrucada ha de continuar funcionant.
+   }
+  }
   // ---------- Connexions ----------
 
   function crearConnexio(id, nom, esIniciador) {
-    const pc = new RTCPeerConnection({ iceServers })
+    const pc = new RTCPeerConnection({ iceServers: servidorsIce, })
     const connexio = { pc, candidatsPendents: [], remotaFeta: false }
     connexions.set(id, connexio)
-    remots.value.push({ id, nom, stream: null, estat: 'connectant' })
+    remots.value.push({ id, nom, stream: null, estat: 'connectant',  tipusConnexio: '',})
 
     streamLocal?.getTracks().forEach((pista) => pc.addTrack(pista, streamLocal))
 
@@ -106,19 +156,35 @@ async function obrirMitjans(intent) {
     }
 
     pc.onconnectionstatechange = () => {
-      const estat = ESTATS[pc.connectionState]
-      if (estat) actualitza(id, { estat })
-    }
+    const estat = ESTATS[pc.connectionState]
 
+    if (estat) actualitza(id, { estat })
+
+    if (pc.connectionState === 'connected') {
+      comprovarTipusConnexio(id, pc)
+   } else {
+      actualitza(id, { tipusConnexio: '' })
+    }
+  }
+  // Actualitzar el tipus si WebRTC canvia la connexió.
+  connexio.temporitzador = setInterval(() => {
+    if (pc.connectionState === 'connected') {
+      comprovarTipusConnexio(id, pc)
+    }
+  }, 3000)
     return connexio
   }
 
   function tancarConnexio(id) {
-    const connexio = connexions.get(id)
-    if (!connexio) return
-    connexio.pc.onconnectionstatechange = null
-    connexio.pc.close()
+  const connexio = connexions.get(id)
+  if (!connexio) return
+
+  clearInterval(connexio.temporitzador)
+
+   connexio.pc.onconnectionstatechange = null
+   connexio.pc.close()
     connexions.delete(id)
+
     remots.value = remots.value.filter((r) => r.id !== id)
   }
 
@@ -222,6 +288,42 @@ async function unirse(sala, nom) {
   intentTrucada++
   const intent = intentTrucada
 
+  servidorsIce = iceServers
+  estatIce.value = 'Carregant configuració ICE...'
+
+// Carregar les credencials abans de crear les connexions.
+  try {
+    if (carregarIceServers) {
+      const servidors = await carregarIceServers()
+
+      if (intent !== intentTrucada) return
+
+      servidorsIce = servidors
+    }
+
+    // Comprovar si tenim algun servidor TURN configurat.
+  const teTurn = servidorsIce.some((servidor) => {
+    const urls = Array.isArray(servidor.urls)
+      ? servidor.urls
+      : [servidor.urls]
+
+  return urls.some((url) =>
+      url.startsWith('turn:') || url.startsWith('turns:')
+    )
+  })
+
+  estatIce.value = teTurn
+    ? 'STUN i TURN configurats'
+    : 'Només STUN configurat'
+  } catch {
+    if (intent !== intentTrucada) return
+
+    servidorsIce = ICE_PER_DEFECTE
+    estatIce.value = 'TURN no disponible. Només STUN.'
+  }
+
+  if (intent !== intentTrucada) return
+
   await obrirMitjans(intent)
 
   if (!dins.value || intent !== intentTrucada) {
@@ -244,11 +346,10 @@ function sortir() {
   aturarMitjans()
   dins.value = false
   confirmada.value = false
+  estatIce.value = ''
 }
 
   onUnmounted(sortir)
 
-return {
-  local, remots, dins, confirmada, error, unirse, sortir
-}
+return { local, remots, dins, confirmada, error, unirse, sortir, estatIce }
 }
