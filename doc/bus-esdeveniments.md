@@ -25,7 +25,9 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `joc:marge-baix` | Vue → Phaser | Píxels de pantalla que tapa la taula de joc (blackjack o ruleta) per baix (0 si no hi és o si va a sota, al mòbil). La càmera puja el jugador al mig de la part lliure, amb una animació curta |
 | `trucada:local` | Vue → Phaser | `{ enLlamada, microActivo, camaraActiva }` del jugador local. L'escena ensenya les icones de la trucada a sobre del nom (RIC-06) |
 | `premi:gran` | Vue → Vue | `{ nombre, fichas }` quan algú guanya un premi (escurabutxaques, ruleta). Si és de 500 fitxes o més, surt l'avís (JAN-11) |
-| `ruleta:estat` | Vue → Phaser | L'estat sencer de la ronda de ruleta (`{ ronda, fase, fiFase, apostes, resultat, premis }`) cada vegada que canvia, o `null` en aixecar-se de la taula (JAN-09). La ruleta de RIC-09 gira en `girant` i s'atura a `resultat.numero` |
+| `ruleta:estado` | Vue → Vue | El que envia el servidor a `estadoMesaRuleta` (MIG-09), tal qual. `socket.js` el passa a `services/ruleta.js`, que el tradueix per al store |
+| `ruleta:resultado` | Vue → Vue | El que envia el servidor a `resultadoRuleta`: el número i els premis de la ronda. També el tradueix `services/ruleta.js` |
+| `ruleta:estat` | Vue → Phaser | L'estat sencer de la ronda de ruleta (`{ ronda, fase, fiFase, apostes, resultat, premis }`) cada vegada que canvia, o `null` en aixecar-se de la taula (JAN-09). En `girant` encara no se sap el número: arriba a `resultat` quan la fase passa a `resultat` |
 
 ## Aplicació al casino
 

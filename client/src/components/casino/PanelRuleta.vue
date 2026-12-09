@@ -7,7 +7,8 @@ import { apostar, sentarse } from '@/services/ruleta'
 import { eventBus } from '@/services/eventBus'
 import { NUMEROS, IMPORTES, APUESTA_MAXIMA, colorDe, describir, validar } from '@/data/ruleta'
 
-// Panel de apuestas de la ruleta (JAN-09). Sale al sentarte en la mesa (zona 'roulette').
+// Panel de apuestas de la ruleta (JAN-09). Sale al entrar en la zona 'roulette';
+// la ronda empieza cuando te acercas a una de las mesas (MIG-09).
 const ruleta = useRuletaStore()
 const sesion = useSesionStore()
 
@@ -72,7 +73,7 @@ const bloquearTeclado = (si) => eventBus.emit('teclat:bloquejar', si)
 
 // ── Lo que se ve de la ronda ──
 const apuestasMesa = computed(() => ruleta.estado?.apostes ?? [])
-const miTotal = computed(() => ruleta.totalDe(sesion.id))
+const miTotal = computed(() => ruleta.totalDe(sesion.usuarioId)) // el servidor apunta por cuenta
 const resultado = computed(() => (ruleta.fase === 'resultat' ? ruleta.estado.resultat : null))
 const mio = computed(() =>
   ruleta.miResultado?.ronda === ruleta.estado?.ronda ? ruleta.miResultado : null,
@@ -104,7 +105,8 @@ function posicio(n) {
       </p>
     </header>
 
-    <p v-if="!ruleta.estado" class="buit">Seient a la taula…</p>
+    <!-- El servidor et posa a la taula quan hi ets a prop (MIG-09) -->
+    <p v-if="!ruleta.estado" class="buit">Apropa't a una de les taules per jugar.</p>
 
     <template v-else>
       <!-- El marcador: la roda gira mentre corre la bola i després surt el número -->
@@ -236,7 +238,7 @@ function posicio(n) {
           v-for="(a, i) in apuestasMesa"
           :key="i"
           class="aposta-fila"
-          :class="{ 'aposta-fila--meva': a.jugadorId === sesion.id }"
+          :class="{ 'aposta-fila--meva': a.jugadorId === sesion.usuarioId }"
         >
           <span class="aposta-fila__nom" :style="{ color: a.color }">{{ a.nombre }}</span>
           <span>{{ describir(a) }}</span>
