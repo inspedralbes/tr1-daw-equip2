@@ -22,8 +22,10 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `jugador-mogut-local` | Phaser → Vue | x, y, direccio i movent |
 | `teclat:bloquejar` | Vue → Phaser | `true` mentre s'escriu al xat (JAN-07), `false` en acabar. L'escena desactiva el teclat i deixa de capturar W, A, S, D, les fletxes i l'espai |
 | `joc:marge-dret` | Vue → Phaser | Píxels de pantalla que tapa el xat translúcid per la dreta (0 si està plegat o a sota, al mòbil). La càmera deixa el jugador al mig de la part lliure |
-| `joc:marge-baix` | Vue → Phaser | Píxels de pantalla que tapa la taula de blackjack per baix (0 si no hi és o si va a sota, al mòbil). La càmera puja el jugador al mig de la part lliure, amb una animació curta |
+| `joc:marge-baix` | Vue → Phaser | Píxels de pantalla que tapa la taula de joc (blackjack o ruleta) per baix (0 si no hi és o si va a sota, al mòbil). La càmera puja el jugador al mig de la part lliure, amb una animació curta |
+| `trucada:local` | Vue → Phaser | `{ enLlamada, microActivo, camaraActiva }` del jugador local. L'escena ensenya les icones de la trucada a sobre del nom (RIC-06) |
 | `premi:gran` | Vue → Vue | `{ nombre, fichas }` quan algú guanya un premi (escurabutxaques, ruleta). Si és de 500 fitxes o més, surt l'avís (JAN-11) |
+| `ruleta:estat` | Vue → Phaser | L'estat sencer de la ronda de ruleta (`{ ronda, fase, fiFase, apostes, resultat, premis }`) cada vegada que canvia, o `null` en aixecar-se de la taula (JAN-09). La ruleta de RIC-09 gira en `girant` i s'atura a `resultat.numero` |
 
 ## Aplicació al casino
 
@@ -31,7 +33,7 @@ Quan un jugador entra al casino, el seu nom i el color seleccionat estan guardat
 
 Quan Phaser acaba de crear l'escena i el personatge, envia l'esdeveniment `preparat`. Vue escolta aquest esdeveniment i respon enviant les dades del jugador amb `perfil:local`.
 
-Phaser rep aquestes dades i actualitza el nom que apareix damunt del personatge amb `setText()` i el seu color amb `setTint()`.
+Phaser rep aquestes dades i actualitza el nom que apareix damunt del personatge amb `setText()`, el color de l'anell dels peus amb `setFillStyle()` i el personatge amb `setTexture()`.
 
 És important esperar que l'escena estigui preparada abans d'enviar les dades, ja que el personatge encara podria no estar creat.
 

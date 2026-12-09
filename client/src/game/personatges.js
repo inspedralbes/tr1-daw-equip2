@@ -56,6 +56,8 @@ export function colorPhaser(color) {
     return Number((color || '#ffffff').replace('#', '0x'));
 }
 
-// Posició de l'anell de color i del nom respecte del centre del personatge
+// Posició de l'anell de color, del nom i de les icones de la trucada
+// respecte del centre del personatge
 export const PEUS_Y = 27;
 export const NOM_Y = -36;
+export const ICONES_Y = -54;

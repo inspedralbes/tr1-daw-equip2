@@ -1,5 +1,8 @@
 import { eventBus } from '../services/eventBus.js';
-import { clauAvatar, animacioCaminar, fotogramaQuiet, colorPhaser, PEUS_Y, NOM_Y } from './personatges.js';
+import Phaser from 'phaser';
+import {
+    clauAvatar, animacioCaminar, fotogramaQuiet, colorPhaser, PEUS_Y, NOM_Y, ICONES_Y
+} from './personatges.js';
 
 export class Multiplayer {
 
@@ -29,9 +32,17 @@ export class Multiplayer {
             backgroundColor: '#0f172a88'
         }).setOrigin(0.5);
 
-        const grup = s.add.container(u.x, u.y, [anell, sprite, nom]).setDepth(22);
+        // Creem els indicadors de la videotrucada.
+        const icones = s.add.text(0, ICONES_Y, '', {
+            fontSize: '11px',
+            backgroundColor: '#0f172a88'
+        }).setOrigin(0.5);
 
-        const c = { grup, anell, sprite, nom, avatar, dades: {} };
+        icones.setVisible(false);
+
+        const grup = s.add.container(u.x, u.y, [anell, sprite, nom, icones]).setDepth(22);
+
+        const c = { grup, anell, sprite, nom, icones, avatar, dades: {} };
 
         this.remots.set(u.id, c);
 
@@ -57,6 +68,7 @@ export class Multiplayer {
 
             c.nom.setText(u.nombre);
             c.anell.setFillStyle(colorPhaser(u.color), 0.55);
+            this.actualitzarIcones(c, u);
             const anterior = c.dades;
 
             if (u.x !== anterior.x || u.y !== anterior.y) {
@@ -84,9 +96,29 @@ export class Multiplayer {
         }
     }
 
+    // Actualitzem els indicadors de la videotrucada.
+    actualitzarIcones(c, u) {
+        const icones = [];
+
+        if (u.enLlamada) {
+            icones.push('📞');
+
+            if (!u.microActivo) {
+                icones.push('🎙️❌');
+            }
+
+            if (!u.camaraActiva) {
+                icones.push('📷❌');
+            }
+        }
+
+        c.icones.setText(icones.join(''));
+        c.icones.setVisible(icones.length > 0);
+    }
 
     // Detectem els canvis del jugador local
     actualitzar() {
+        this.actualitzarEspai();
         const s = this.scene;
 
         const pos = {
@@ -101,6 +133,24 @@ export class Multiplayer {
         if (signatura !== this.ultimaPosicio) {
             this.ultimaPosicio = signatura;
             eventBus.emit('jugador-mogut-local', pos);
+        }
+    }
+
+    // Comprovem i ressaltem els jugadors propers.
+    actualitzarEspai() {
+        const s = this.scene;
+        const j = s.jugador;
+
+        for (const c of this.remots.values()) {
+            const distancia = Phaser.Math.Distance.Between(
+                j.x, j.y, c.grup.x, c.grup.y
+            );
+
+            if (distancia <= s.areaProximitat.radius) {
+                c.nom.setColor('#00ff00');
+            } else {
+                c.nom.setColor('#ffffff');
+            }
         }
     }
 

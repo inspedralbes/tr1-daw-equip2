@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
@@ -13,6 +13,9 @@ import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
 import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
+import { useSesionStore } from '@/stores/sesion'
+import { useJugadoresStore } from '@/stores/jugadores'
+import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
@@ -20,6 +23,11 @@ const { local, remots, dins, confirmada, error, sortir } = useVideoZona()
 
 // Avisos de zona, llamada, mesa, casino y premios (JAN-11).
 useAvisosCasino({ confirmada })
+
+// Panel de la ruleta (JAN-09): solo mientras estás sentado en la mesa de ruleta.
+const sesion = useSesionStore()
+const jugadores = useJugadoresStore()
+const enRuleta = computed(() => jugadores.buscar(sesion.id)?.zona === 'roulette')
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
@@ -64,26 +72,26 @@ function tornarAlJoc() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 
-// ── Què tapen el xat i la taula de blackjack ──
+// ── Què tapen el xat i la taula de joc ──
 // El xat va a sobre del joc a la dreta i la taula, a baix al mig. La escena ho necessita
 // saber per deixar el jugador al mig de la part lliure ('joc:marge-dret' i 'joc:marge-baix').
 const joc = ref(null)
 const xat = ref(null)
-const blackjack = ref(null)
+const taula = ref(null)
 let observador = null
 
 function enviarMarges() {
   const rectJoc = joc.value?.getBoundingClientRect()
   const rectXat = xat.value?.$el?.getBoundingClientRect()
-  const rectBj = blackjack.value?.getBoundingClientRect()
-  if (!rectJoc || !rectXat || !rectBj) return
+  const rectTaula = taula.value?.getBoundingClientRect()
+  if (!rectJoc || !rectXat || !rectTaula) return
 
   // el xat només compta si està a sobre del joc i és alt (plegat o a sota, al mòbil, no tapa)
   const tapa = rectXat.height > rectJoc.height / 2 && rectXat.top < rectJoc.bottom
   eventBus.emit('joc:marge-dret', tapa ? Math.max(0, rectJoc.right - rectXat.left) : 0)
 
   // la taula fa 0 d'alt si no hi és; al mòbil va a sota del joc i no tapa res
-  const tapaBaix = rectBj.height > 0 ? Math.max(0, rectJoc.bottom - rectBj.top) : 0
+  const tapaBaix = rectTaula.height > 0 ? Math.max(0, rectJoc.bottom - rectTaula.top) : 0
   eventBus.emit('joc:marge-baix', tapaBaix)
 }
 
@@ -91,11 +99,11 @@ onMounted(() => {
   document.addEventListener('fullscreenchange', actualitzarPantallaCompleta)
 
   // ResizeObserver: avisa quan canvia la mida del joc, del xat o de la taula
-  // (finestra, plegar el xat, entrar o sortir de la zona del blackjack...)
+  // (finestra, plegar el xat, entrar o sortir de la zona del blackjack o la ruleta...)
   observador = new ResizeObserver(enviarMarges)
   observador.observe(joc.value)
   observador.observe(xat.value.$el)
-  observador.observe(blackjack.value)
+  observador.observe(taula.value)
   // la escena arrenca més tard que la vista: quan està preparada, li tornem a enviar
   eventBus.on('preparat', enviarMarges)
 })
@@ -180,10 +188,11 @@ onUnmounted(() => {
       @sortir="sortir"
     />
 
-    <!-- Baix al mig: el blackjack. Surt sol a la zona de les taules.
-         El div sempre hi és (la taula té v-if) i així es pot mesurar què tapa -->
-    <div ref="blackjack" class="casino__blackjack">
+    <!-- Baix al mig: la taula de joc de la zona on ets (blackjack o ruleta).
+         El div sempre hi és (els panells tenen v-if) i així es pot mesurar què tapa -->
+    <div ref="taula" class="casino__taula">
       <PanelBlackjack />
+      <PanelRuleta v-if="enRuleta" />
     </div>
 
     <!-- Dreta: el xat translúcid (JAN-07), es veu el joc a través -->
@@ -232,7 +241,7 @@ onUnmounted(() => {
    El modal de l'escurabutxaques té z-index 1000 i queda per sobre de tot. */
 .casino__esquerra,
 .casino__video,
-.casino__blackjack,
+.casino__taula,
 .casino__xat {
   position: relative;
   z-index: 1;
@@ -346,22 +355,23 @@ onUnmounted(() => {
   max-width: 100%;
 }
 
-/* Blackjack: la taula surt a baix al mig i la càmera puja el jugador a sobre.
-   L'aspecte (tapet, cartes...) és del mateix PanelBlackjack */
-.casino__blackjack {
+/* Blackjack o ruleta: la taula surt a baix al mig i la càmera puja el jugador a sobre.
+   L'aspecte és de cada panell (PanelBlackjack, PanelRuleta) */
+.casino__taula {
   grid-column: 2;
   grid-row: 2;
   align-self: end;
   justify-self: center;
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
   width: min(420px, 100%);
   max-height: 100%;
   min-height: 0;
 }
 
 /* si la pantalla és baixa i no hi cap, la taula fa scroll per dins */
-.casino__blackjack > :deep(.bj) {
+.casino__taula > :deep(*) {
   min-height: 0;
   overflow-y: auto;
 }
@@ -405,7 +415,7 @@ onUnmounted(() => {
     order: 2;
   }
 
-  .casino__blackjack {
+  .casino__taula {
     order: 3;
     width: auto;
   }
