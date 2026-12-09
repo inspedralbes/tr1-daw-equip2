@@ -17,10 +17,12 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | Esdeveniment | Sentit | Dades |
 |---|---|---|
 | `preparat` | Phaser → Vue | Cap |
-| `perfil:local` | Vue → Phaser | `nom` i `color` |
-| `xarxa:jugadors` | Vue → Phaser | Diccionari de jugadors remots amb id, nombre, color, x, y, direccio i movent |
+| `perfil:local` | Vue → Phaser | `nom`, `color` i `avatar`. L'avatar tria el personatge (`game/personatges.js`) i el color, l'anell dels peus |
+| `xarxa:jugadors` | Vue → Phaser | Diccionari de jugadors remots amb id, nombre, avatar, color, x, y, direccio i movent |
 | `jugador-mogut-local` | Phaser → Vue | x, y, direccio i movent |
 | `teclat:bloquejar` | Vue → Phaser | `true` mentre s'escriu al xat (JAN-07), `false` en acabar. L'escena desactiva el teclat i deixa de capturar W, A, S, D, les fletxes i l'espai |
+| `joc:marge-dret` | Vue → Phaser | Píxels de pantalla que tapa el xat translúcid per la dreta (0 si està plegat o a sota, al mòbil). La càmera deixa el jugador al mig de la part lliure |
+| `joc:marge-baix` | Vue → Phaser | Píxels de pantalla que tapa la taula de blackjack per baix (0 si no hi és o si va a sota, al mòbil). La càmera puja el jugador al mig de la part lliure, amb una animació curta |
 | `premi:gran` | Vue → Vue | `{ nombre, fichas }` quan algú guanya un premi (escurabutxaques, ruleta). Si és de 500 fitxes o més, surt l'avís (JAN-11) |
 
 ## Aplicació al casino

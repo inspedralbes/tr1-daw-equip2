@@ -41,7 +41,8 @@ const errorTirada = ref('');
 function actualitzarPerfil() {
     eventBus.emit('perfil:local', {
         nom: sesion.nombre,
-        color: sesion.color
+        color: sesion.color,
+        avatar: sesion.avatar // quin personatge porta (game/personatges.js)
     });
 }
 

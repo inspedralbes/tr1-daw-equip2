@@ -64,38 +64,46 @@ function tornarAlJoc() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 
-// ── Què tapa el xat ──
-// El xat és translúcid i va a sobre del joc, a la dreta. La escena ho necessita saber
-// per deixar el jugador al mig de la part lliure (CasinoScene, 'joc:marge-dret').
+// ── Què tapen el xat i la taula de blackjack ──
+// El xat va a sobre del joc a la dreta i la taula, a baix al mig. La escena ho necessita
+// saber per deixar el jugador al mig de la part lliure ('joc:marge-dret' i 'joc:marge-baix').
 const joc = ref(null)
 const xat = ref(null)
+const blackjack = ref(null)
 let observador = null
 
-function enviarMargeDret() {
+function enviarMarges() {
   const rectJoc = joc.value?.getBoundingClientRect()
   const rectXat = xat.value?.$el?.getBoundingClientRect()
-  if (!rectJoc || !rectXat) return
+  const rectBj = blackjack.value?.getBoundingClientRect()
+  if (!rectJoc || !rectXat || !rectBj) return
 
-  // només compta si el xat està a sobre del joc i és alt (plegat o a sota, al mòbil, no tapa)
+  // el xat només compta si està a sobre del joc i és alt (plegat o a sota, al mòbil, no tapa)
   const tapa = rectXat.height > rectJoc.height / 2 && rectXat.top < rectJoc.bottom
   eventBus.emit('joc:marge-dret', tapa ? Math.max(0, rectJoc.right - rectXat.left) : 0)
+
+  // la taula fa 0 d'alt si no hi és; al mòbil va a sota del joc i no tapa res
+  const tapaBaix = rectBj.height > 0 ? Math.max(0, rectJoc.bottom - rectBj.top) : 0
+  eventBus.emit('joc:marge-baix', tapaBaix)
 }
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', actualitzarPantallaCompleta)
 
-  // ResizeObserver: avisa quan canvia la mida del joc o del xat (finestra, plegar el xat...)
-  observador = new ResizeObserver(enviarMargeDret)
+  // ResizeObserver: avisa quan canvia la mida del joc, del xat o de la taula
+  // (finestra, plegar el xat, entrar o sortir de la zona del blackjack...)
+  observador = new ResizeObserver(enviarMarges)
   observador.observe(joc.value)
   observador.observe(xat.value.$el)
+  observador.observe(blackjack.value)
   // la escena arrenca més tard que la vista: quan està preparada, li tornem a enviar
-  eventBus.on('preparat', enviarMargeDret)
+  eventBus.on('preparat', enviarMarges)
 })
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', actualitzarPantallaCompleta)
   observador?.disconnect()
-  eventBus.off('preparat', enviarMargeDret)
+  eventBus.off('preparat', enviarMarges)
   // si surts del casino en pantalla completa, la resta de pàgines tornen a la normal
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
 })
@@ -172,8 +180,11 @@ onUnmounted(() => {
       @sortir="sortir"
     />
 
-    <!-- Baix al mig: el blackjack. Surt sol a la zona de les taules -->
-    <PanelBlackjack class="casino__blackjack" />
+    <!-- Baix al mig: el blackjack. Surt sol a la zona de les taules.
+         El div sempre hi és (la taula té v-if) i així es pot mesurar què tapa -->
+    <div ref="blackjack" class="casino__blackjack">
+      <PanelBlackjack />
+    </div>
 
     <!-- Dreta: el xat translúcid (JAN-07), es veu el joc a través -->
     <PanelChat ref="xat" class="casino__xat" />
@@ -335,26 +346,24 @@ onUnmounted(() => {
   max-width: 100%;
 }
 
-/* Blackjack: targeta de vidre a baix al mig (el jugador va al centre, a sobre) */
+/* Blackjack: la taula surt a baix al mig i la càmera puja el jugador a sobre.
+   L'aspecte (tapet, cartes...) és del mateix PanelBlackjack */
 .casino__blackjack {
   grid-column: 2;
   grid-row: 2;
   align-self: end;
   justify-self: center;
-  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 100%);
   max-height: 100%;
-  overflow-y: auto;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-glass-strong);
-  backdrop-filter: var(--blur-glass);
-  border: 1px solid var(--color-border-gold);
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  min-height: 0;
 }
 
-.casino__blackjack :deep(h2) {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-md);
+/* si la pantalla és baixa i no hi cap, la taula fa scroll per dins */
+.casino__blackjack > :deep(.bj) {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* Xat obert: tota l'alçada de la dreta. Plegat: només la capçalera. */
