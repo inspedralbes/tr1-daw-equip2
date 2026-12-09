@@ -3,3 +3,6 @@ node_modules/
 
 # Importació a Taiga: script, històries i credencials són locals de l'equip
 taiga/
+
+# Fotos de perfil dels usuaris (JOR-06)
+uploads/

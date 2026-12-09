@@ -94,4 +94,18 @@ async function ajustarSaldo(id, delta) {
   }
 }
 
-module.exports = { crearUsuari, cercarPerId, cercarPerNom, cercarCredencials, ajustarSaldo };
+// Actualitzar la foto de perfil d'un usuari (JOR-06).
+async function actualitzarFoto(id, foto) {
+  const [resultat] = await pool.execute(
+    'UPDATE usuaris SET foto = ? WHERE id = ?',
+    [foto, id]
+  );
+
+  if (resultat.affectedRows === 0) {
+    throw new UsuariNoTrobat(id);
+  }
+
+  return await cercarPerId(id);
+}
+
+module.exports = { crearUsuari, cercarPerId, cercarPerNom, cercarCredencials, ajustarSaldo, actualitzarFoto };
