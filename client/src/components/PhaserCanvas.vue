@@ -7,7 +7,6 @@ import { useJugadoresStore } from '@/stores/jugadores';
 import { eventBus } from '../services/eventBus.js';
 import { actualizarPosicion, tirarEscurabutxaques  } from '../services/socket.js';
 
-
 // Obtenim les dades de la sessió del jugador
 const sesion = useSesionStore();
 
@@ -135,6 +134,17 @@ function enviarOcupacio() {
     eventBus.emit('zones:ocupacio', jugadores.porZona);
 }
 
+// Enviem l'estat de la videotrucada local a Phaser.
+function enviarEstatTrucada() {
+    const jugador = jugadores.buscar(sesion.id);
+
+    eventBus.emit('trucada:local', {
+        enLlamada: jugador?.enLlamada ?? false,
+        microActivo: jugador?.microActivo ?? false,
+        camaraActiva: jugador?.camaraActiva ?? false
+    });
+}
+
 watch(() => jugadores.enCasino, () => {
     enviarJugadors();
 }, { deep: true });
@@ -158,6 +168,22 @@ watch(() => jugadores.porZona, () => {
     enviarOcupacio();
 });
 
+// Detectem els canvis de la videotrucada local.
+watch(
+   () => {
+        const jugador = jugadores.buscar(sesion.id);
+
+        return [
+            jugador?.enLlamada,
+            jugador?.microActivo,
+            jugador?.camaraActiva
+        ];
+    },
+    () => {
+        enviarEstatTrucada();
+    }
+);
+
 onMounted(() => {
 
   eventBus.on('preparat', actualitzarPerfil);
@@ -166,6 +192,7 @@ onMounted(() => {
   eventBus.on('jugador-mogut-local', actualizarPosicion);
   eventBus.on('preparat', enviarZona);
   eventBus.on('preparat', enviarOcupacio);
+  eventBus.on('preparat', enviarEstatTrucada);
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -194,6 +221,7 @@ onUnmounted(() => {
     eventBus.off('jugador-mogut-local', actualizarPosicion);
     eventBus.off('preparat', enviarZona);
     eventBus.off('preparat', enviarOcupacio);
+    eventBus.off('preparat', enviarEstatTrucada);
 
 
     //Netegem els temporitzadors de la màquina

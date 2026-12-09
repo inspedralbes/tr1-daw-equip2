@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { eventBus } from '../services/eventBus.js';
 import { Multiplayer } from './Multiplayer.js';
 
+const RADI_PROXIMITAT = 130;
+
 export class CasinoScene extends Phaser.Scene {
 
     constructor() {super('CasinoScene');
@@ -85,6 +87,15 @@ export class CasinoScene extends Phaser.Scene {
         // Creem un grup de cossos estatics per a les col·lisions
         this.obstacles = this.physics.add.staticGroup();
 
+        // Creem els indicadors de la videotrucada del jugador local.
+        this.icones = this.add.text(this.jugador.x, this.jugador.y - 48, '', {
+            fontSize: '11px',
+            backgroundColor: '#0f172a88'
+        }).setOrigin(0.5);
+
+        this.icones.setDepth(22);
+        this.icones.setVisible(false);
+
         // Llegim els objectes de la capa de col·lisions
         const capaCollisions = map.getObjectLayer('collisions');
 
@@ -153,15 +164,24 @@ export class CasinoScene extends Phaser.Scene {
 
         eventBus.on('perfil:local', this.rebrePerfil);
 
+        // Escoltem els canvis de la videotrucada local.
+        this.rebreEstatTrucada = (estat) => {
+            this.actualitzarIcones(estat);
+        };
+
+        eventBus.on('trucada:local', this.rebreEstatTrucada);
+
         // Inicialitzem el multijugador
         this.multijugador = new Multiplayer(this);
 
         this.events.once('shutdown', () => {
             this.multijugador.destroy();
+            eventBus.off('trucada:local', this.rebreEstatTrucada);
         });
 
         this.events.once('destroy', () => {
             this.multijugador.destroy();
+            eventBus.off('trucada:local', this.rebreEstatTrucada);
         });
 
         // Escoltem els canvis d'ocupació de les zones.
@@ -233,6 +253,18 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('controls:bloquejar', this.rebreControls);
         });
 
+        // Creem l'àrea de proximitat del jugador.
+        this.areaProximitat = this.add.circle(
+            this.jugador.x,
+            this.jugador.y,
+            RADI_PROXIMITAT,
+            0x00ff00,
+            0.08
+        );
+
+        this.areaProximitat.setStrokeStyle(2, 0x00ff00, 0.5);
+        this.areaProximitat.setDepth(1);
+        this.jugador.setDepth(2);
 
     }
     //Obtenim les propietats dels objectes de Tiled
@@ -319,6 +351,23 @@ export class CasinoScene extends Phaser.Scene {
             this.jugador.setFrame(this.frameQuiets[this.direccio]);
         }
     }
+
+    // Actualitzem els indicadors de la videotrucada local.
+    actualitzarIcones(u) {
+        const icones = [];
+        if (u.enLlamada) {
+            icones.push('📞');
+            if (!u.microActivo) {
+                icones.push('🎙️❌');
+            }
+            if (!u.camaraActiva) {
+                icones.push('📷❌');
+            }
+        }
+
+        this.icones.setText(icones.join(' '));
+        this.icones.setVisible(icones.length > 0);
+    }
     update() {
         // Comprovem que el jugador existeix
         if (!this.jugador) return;
@@ -361,6 +410,12 @@ export class CasinoScene extends Phaser.Scene {
         this.multijugador.actualitzar();
 
         this.comprovarProximitat();
+
+        // Actualitzem la posició de l'àrea de proximitat.
+        this.areaProximitat.setPosition(this.jugador.x, this.jugador.y);
+
+        // Actualitzem la posició dels indicadors.
+        this.icones.setPosition(this.jugador.x, this.jugador.y - 48);
 
     }
 }
