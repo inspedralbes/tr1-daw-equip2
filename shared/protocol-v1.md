@@ -270,6 +270,10 @@ Moviment rebutjat:
   "error": "Motiu del rebuig"
 }
 ```
+Si el servidor rebutja el moviment, el client recupera
+l'última posició acceptada i emet l'esdeveniment
+`jugador:corregir-posicio` pel bus perquè Phaser
+corregeixi la posició del jugador.
 
 ### 3.7. posicionesJugadores
 
@@ -458,6 +462,34 @@ Tirada rebutjada:
 
 Els errors ja venen en català: `Has d'estar dins del casino.`, `Màquina no vàlida.`, `Has de ser a prop d'una màquina.`, `L'aposta ha de ser un nombre enter entre 1 i 100.`, `La màquina encara gira.` i `No tens prou fitxes.`
 
+**Funcionament del client (RIC-07):**
+
+- Quan el jugador s'apropa a una màquina,
+  es mostra el text `Prem E`.
+- En prémer E, Phaser emet l'esdeveniment
+  `slot:obrir` amb l'identificador de la màquina.
+- Vue obre la finestra de l'escurabutxaques
+  i bloqueja els controls de moviment.
+- El jugador selecciona l'aposta i inicia la tirada.
+- El client envia `tirarEscurabutxaques` al servidor
+  i inicia l'animació dels rodets.
+- L'animació té una durada mínima de dos segons.
+- Durant la tirada no es pot modificar l'aposta,
+  tornar a tirar ni tancar la finestra.
+- Els rodets s'aturen en el resultat rebut del servidor.
+- Es mostra el premi i s'actualitza el saldo a Pinia.
+- Si la tirada és rebutjada, es mostra l'error.
+- Si no es pot confirmar la tirada, s'avisa el
+  jugador que comprovi el saldo.
+- En tancar la finestra, es recuperen els controls
+  de moviment.
+
+**Esdeveniment del bus:**
+
+| Esdeveniment | Direcció | Dades |
+|---|---|---|
+| `slot:obrir` | Phaser → Vue | Identificador de la màquina |
+
 ## 4. Flux de connexió i registre
 
 1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.
@@ -507,6 +539,35 @@ Es considera que un jugador és a prop quan es troba a 100 píxels o menys.
 
 Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
 
+### 6.1. Visualització de les zones i ocupació (RIC-05)
+
+Quan el jugador entra en una zona, Phaser ressalta
+la zona i mostra el seu nom. Quan en surt, deixa
+de ressaltar-la.
+
+L'ocupació es calcula a partir de les dades dels
+jugadors rebudes del servidor i guardades a Pinia.
+
+Cada zona mostra l'ocupació actual i la capacitat
+màxima (per exemple, 3/6).
+
+Quan una zona és plena, es mostra el text `Plena`
+en vermell. El servidor és el responsable de
+permetre o rebutjar l'entrada a la zona.
+
+**Esdeveniments del bus:**
+
+| Esdeveniment | Direcció | Dades |
+|---|---|---|
+| `zona:actual` | Vue → Phaser | Identificador de zona o `null` |
+| `zones:ocupacio` | Vue → Phaser | Ocupació de cada zona |
+| `zona:entrada` | Vue → Bus | Identificador de zona |
+| `zona:sortida` | Vue → Bus | Identificador de zona |
+| `jugador:corregir-posicio` | Servei Socket.IO → Phaser | `{ x, y }` |
+
+Els esdeveniments d'entrada i sortida només
+s'emeten quan el jugador canvia de zona.
+
 ## 7. Consideracions generals
 
 - Només es pot connectar al Socket.IO qui ha iniciat sessió: el token va al *handshake* (MIG-07).
@@ -529,3 +590,99 @@ Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
 Aquesta és la versió 1 del protocol de comunicació.
 
 Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real, el xat general i de taula, i l'escurabutxaques.
+
+
+## 9. Credencials temporals TURN (RIC-13)
+
+### 9.1. GET /api/turn-credentials
+
+Retorna els servidors STUN i TURN amb les credencials
+temporals necessàries per establir les videotrucades.
+
+Només els jugadors amb una sessió vàlida poden
+sol·licitar aquestes credencials (MIG-07).
+
+**Capçalera de la petició:**
+
+```http
+Authorization: Bearer <token>
+```
+
+**Resposta del servidor (200):**
+
+```json
+{
+    "iceServers": [
+        {
+            "urls": "stun:g2.daw.inspedralbes.cat:3478"
+        },
+        {
+            "urls": [
+                "turn:g2.daw.inspedralbes.cat:3478?transport=udp",
+                "turn:g2.daw.inspedralbes.cat:3478?transport=tcp",
+                "turns:g2.daw.inspedralbes.cat:5349?transport=tcp"
+            ],
+            "username": "1796835606:Ricardo",
+            "credential": "contrasenya_generada"
+        }
+    ]
+}
+```
+
+**Generació de les credencials:**
+
+- L'usuari té el format `caducitat:nom`.
+- El nom s'obté de la sessió autenticada.
+- La caducitat s'expressa en segons Unix.
+- Les credencials caduquen al cap de 86400 segons
+  (24 hores).
+- La contrasenya es calcula amb HMAC-SHA1 i Base64.
+- El secret s'obté de la variable d'entorn `TURN_SECRET`.
+- El servidor TURN es configura amb `TURN_HOST`.
+- El valor per defecte de `TURN_HOST` és
+  `g2.daw.inspedralbes.cat`.
+- El realm de coturn és `g2.daw.inspedralbes.cat`.
+- El secret no s'envia mai al client ni es guarda al codi.
+
+**Entorn local:**
+
+Si no hi ha `TURN_SECRET`, l'endpoint retorna només STUN.
+
+```json
+{
+    "iceServers": [
+        {
+            "urls": "stun:g2.daw.inspedralbes.cat:3478"
+        }
+    ]
+}
+```
+
+**Codis de resposta:**
+
+- 200: Credencials generades correctament o només STUN
+  si no hi ha secret configurat.
+- 401: El jugador no té una sessió vàlida.
+- 500: Error en la generació de les credencials.
+
+**Resposta del servidor (401):**
+
+```json
+{
+    "error": "Sessió no vàlida o caducada.",
+    "codigo": "TOKEN_INVALID"
+}
+```
+
+**Resposta del servidor (500):**
+
+```json
+{
+    "error": "No es poden generar les credencials TURN"
+}
+```
+
+**Pendent:**
+
+- Confirmar la durada de les credencials amb en Hugo.
+- Validar les credencials amb el servidor coturn real.

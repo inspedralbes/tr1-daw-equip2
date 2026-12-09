@@ -1,16 +1,22 @@
 // Dependencias necesarias para crear el servidor.
-const path = require('node:path');
 const express = require('express');
 const http = require('http');
+const path = require('node:path');
 const { Server } = require('socket.io');
-
 
 // Importamos nuestros módulos.
 const { corsMiddleware, configuracionCors } = require('./config/cors');
 const healthRouter = require('./routes/health');
+
 // Registre, inici de sessió i usuari actual (MIG-07).
 const authRouter = require('./routes/auth');
+
+// Fotos de perfil (JOR-06).
 const perfilRouter = require('./routes/perfil');
+
+// Credencials temporals del servidor TURN (RIC-13).
+const turnRouter = require('./routes/turn');
+
 const configurarSockets = require('./sockets');
 
 // Creamos la aplicación de Express.
@@ -26,6 +32,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api', healthRouter);
 app.use('/api', authRouter);
 app.use('/api', perfilRouter);
+app.use('/api', turnRouter);
 
 // Servir les fotos de perfil dels usuaris (JOR-06).
 app.use('/uploads', express.static(
