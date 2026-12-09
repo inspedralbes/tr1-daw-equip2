@@ -37,7 +37,7 @@ async function entrarCasino() {
 
     router.push({ name: 'casino' })
   } catch (error) {
-    errorEntrada.value = 'No se ha podido contactar con el servidor.'
+    errorEntrada.value = "No s'ha pogut contactar amb el servidor."
     console.error('Error al entrar al casino:', error)
   }
 }
@@ -46,11 +46,6 @@ async function entrarCasino() {
 <template>
   <div class="view">
     <BaseCard title="Lobby">
-      <!-- Si se cae el servidor, la lista deja de actualizarse: se avisa. -->
-      <p v-if="!sesion.conectado" class="avis" role="alert">
-        S'ha perdut la connexió amb el servidor. Surt i torna a entrar.
-      </p>
-
       <p v-if="errorEntrada" class="avis" role="alert">
           {{ errorEntrada }}
       </p>

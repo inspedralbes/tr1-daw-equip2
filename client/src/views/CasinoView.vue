@@ -95,7 +95,6 @@ onUnmounted(() => {
 
 <style scoped>
 .casino {
-  max-width: 1280px;
   margin: 0 auto;
 }
 
@@ -122,10 +121,11 @@ onUnmounted(() => {
   gap: var(--space-3);
 }
 
-/* Mapa a la izquierda y panel a la derecha; en pantallas estrechas, uno debajo del otro. */
+/* Mapa a la izquierda y panel a la derecha; en pantallas estrechas, uno debajo del otro.
+   La columna derecha crece con la pantalla: 280px en un portátil, hasta 400px en una grande. */
 .casino__cos {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 400px);
   align-items: start;
   gap: var(--space-4);
 }
@@ -137,6 +137,11 @@ onUnmounted(() => {
 }
 
 .casino__game {
+  /* El mapa es 4:3. Su ancho máximo es el que hace que el ALTO quepa en la pantalla
+     (100vh menos la cabecera y la barra del casino, unos 12rem). Así en un portátil
+     no hay que hacer scroll para ver el mapa entero. */
+  max-width: max(480px, calc((100vh - 12rem) * 4 / 3));
+  margin-inline: auto;
   overflow: hidden;
   background: var(--color-felt);
   border: 4px solid var(--color-gold);
