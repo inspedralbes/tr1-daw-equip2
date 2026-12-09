@@ -1,5 +1,6 @@
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
+import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
 
 // Navegació temporal per moure's entre vistes mentre no hi ha el flux real (JAN-02 / JAN-03).
 const links = [
@@ -24,6 +25,9 @@ const links = [
     <main class="app-main">
       <RouterView />
     </main>
+
+    <!-- Avisos (JAN-11): fuera de <main> para que se vean en todas las vistas -->
+    <ZonaAvisos />
   </div>
 </template>
 
