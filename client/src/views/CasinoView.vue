@@ -10,10 +10,14 @@ import { actualizarEstado } from '@/services/socket'
 import { useVideoZona } from '@/composables/useVideoZona'
 import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
+import { useAvisosCasino } from '@/composables/useAvisosCasino'
 
 const router = useRouter()
 const errorSalida = ref('')
-const { local, remots, dins, error, sortir } = useVideoZona()
+const { local, remots, dins, confirmada, error, sortir } = useVideoZona()
+
+// Avisos de zona, llamada, mesa, casino y premios (JAN-11).
+useAvisosCasino({ confirmada })
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {

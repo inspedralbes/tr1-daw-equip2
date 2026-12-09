@@ -106,6 +106,9 @@ async function tirar() {
         rodets.value = resposta.rodets;
         premi.value = resposta.premi;
 
+        // Avís de premi gran (JAN-11): useAvisosCasino decideix si és prou gran.
+        eventBus.emit('premi:gran', { nombre: sesion.nombre, fichas: resposta.premi });
+
         // Actualitzem el saldo del jugador
         sesion.actualitzarSaldo(resposta.saldo);
 
