@@ -10,8 +10,14 @@ const { configurarChat } = require('./chat');
 const { configurarEscurabutxaques } = require('./escurabutxaques');
 // Només es connecta qui ha iniciat sessió (MIG-07).
 const { configurarAutenticacio } = require('./autenticacio');
+<<<<<<< HEAD
 // Ruleta: (MIG-09)
 const { configurarRuleta } = require('./ruleta');
+=======
+// Ruleta: rondes compartides per taula (MIG-09).
+const { configurarRuleta } = require('./ruleta');
+// Blackjack: cartes, crupier i fitxes al servidor.
+>>>>>>> origin/dev
 const { configurarBlackjack } = require('./blackjack');
 
 // Función que configura los eventos de Socket.IO.

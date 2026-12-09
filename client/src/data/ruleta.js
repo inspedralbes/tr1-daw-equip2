@@ -1,6 +1,6 @@
 // Reglas de la ruleta (JAN-09): ruleta europea, números del 0 al 36.
-// Son las mismas que tendrá que usar el servidor (MIG-09): el cliente solo las usa para
-// pintar (colores, qué apuestas hay) y la simulación. Quien decide quién gana es el servidor.
+// Son las mismas que usa el servidor (server/sockets/ruleta.js, MIG-09): el cliente solo las usa
+// para pintar (colores, qué apuestas hay) y avisar antes de enviar. Quien decide quién gana es el servidor.
 
 export const NUMEROS = Array.from({ length: 37 }, (_, n) => n) // 0..36
 
@@ -22,20 +22,6 @@ export const TIPOS = {
 
 export const IMPORTES = [1, 5, 10, 25, 100] // fichas rápidas
 export const APUESTA_MAXIMA = 100 // la misma que la tragaperras (MIG-08)
-
-// ¿Gana esta apuesta con este número? El 0 hace perder color y paridad.
-export function gana({ tipus, valor }, numero) {
-  if (tipus === 'numero') return valor === numero
-  if (numero === 0) return false
-  if (tipus === 'color') return valor === colorDe(numero)
-  if (tipus === 'paritat') return valor === (numero % 2 === 0 ? 'parell' : 'senar')
-  return false
-}
-
-// Fichas que te devuelven (0 si pierdes).
-export function premio(apuesta, numero) {
-  return gana(apuesta, numero) ? apuesta.quantitat * TIPOS[apuesta.tipus].paga : 0
-}
 
 // Texto para enseñar una apuesta: «17», «Vermell», «Parell»
 export function describir({ tipus, valor }) {

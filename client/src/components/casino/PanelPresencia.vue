@@ -44,7 +44,8 @@ const { abierto, alternar } = usePlegable('presents')
           :class="{ 'zona--buida': !jugadores.porZona[zona.id] }"
         >
           <span aria-hidden="true">{{ zona.icono }}</span>
-          <span class="zona__nom">{{ zona.nombre }}</span>
+          <!-- title: al casino el panell és estret i els noms llargs es tallen («Escura…») -->
+          <span class="zona__nom" :title="zona.nombre">{{ zona.nombre }}</span>
           <span class="zona__num">{{ jugadores.porZona[zona.id] ?? 0 }}</span>
         </li>
       </ul>
@@ -75,9 +76,19 @@ const { abierto, alternar } = usePlegable('presents')
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-4);
-  background: var(--color-surface);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
+  /* Vidre, com el xat: va a sobre del joc */
+  background: var(--color-glass);
+  backdrop-filter: var(--blur-glass);
+  border: 1px solid var(--color-border-gold);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 220, 139, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  transition: background var(--transition);
+}
+
+.panel:hover {
+  background: var(--color-glass-strong);
 }
 
 .panel__titol {
@@ -98,7 +109,7 @@ const { abierto, alternar } = usePlegable('presents')
 
 .zones {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); /* 2 columnes al panell del casino */
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -110,7 +121,7 @@ const { abierto, alternar } = usePlegable('presents')
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-raised);
+  background: var(--color-glass-item);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
 }

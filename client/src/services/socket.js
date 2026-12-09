@@ -8,7 +8,6 @@ import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
 import { useConexionStore } from '@/stores/conexion'
-import { useRuletaStore } from '@/stores/ruleta'
 import { eventBus } from './eventBus.js'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
@@ -41,6 +40,10 @@ function registrarEscuchas() {
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
   // Ruleta (MIG-09): recibimos los cambios y resultados de cada mesa.
+<<<<<<< HEAD
+=======
+  // Los traduce services/ruleta.js al formato del store.
+>>>>>>> origin/dev
   socket.on(EVENTOS.ESTADO_MESA_RULETA, (estado) => {
     eventBus.emit("ruleta:estado", estado)
   })
@@ -54,11 +57,6 @@ function registrarEscuchas() {
   socket.on('connect', () => conexion.alConectar())
   socket.on('disconnect', (motivo) => conexion.alDesconectar(motivo))
   socket.io.on('reconnect_attempt', (numero) => conexion.alReintentar(numero))
-
-  // Ruleta (JAN-09): el estado entero de la ronda de mi mesa.
-  const ruleta = useRuletaStore()
-  socket.on(EVENTOS.ESTAT_RULETA, (estado) => ruleta.establecer(estado))
-
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,

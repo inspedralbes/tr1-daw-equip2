@@ -19,7 +19,8 @@ const routes = [
     path: '/casino',
     name: 'casino',
     component: () => import('@/views/CasinoView.vue'),
-    meta: { title: 'Casino', requiereSesion: true },
+    // pantallaCompleta: el joc ocupa tota la finestra (App.vue treu els marges)
+    meta: { title: 'Casino', requiereSesion: true, pantallaCompleta: true },
   },
   {
     path: '/resum',
