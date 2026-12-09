@@ -5,6 +5,7 @@ import {
     carregarPersonatges, crearAnimacionsPersonatges, clauAvatar,
     animacioCaminar, fotogramaQuiet, colorPhaser, PEUS_Y, NOM_Y, ICONES_Y
 } from './personatges.js';
+import { crearRetol, actualitzarRetol, marcarRetol, quanArribiLaLletra, RETOL_Y } from './retols.js';
 
 // Píxels de mapa que es veuen d'alt, sigui quina sigui la mida de la pantalla
 // (abans el canvas era fix de 800x600)
@@ -44,34 +45,27 @@ export class CasinoScene extends Phaser.Scene {
             const cx = obj.x + (obj.width || 0) / 2;
             const cy = obj.y + (obj.height || 0) / 2;
 
-            // Creem el ressaltat de la zona.
+            // Creem el ressaltat de la zona (daurat, com la resta del casino).
             const rectangle = this.add.rectangle(
-                cx, cy, obj.width, obj.height, 0xffff00, 0.15
+                cx, cy, obj.width, obj.height, 0xf6dc8b, 0.06
             );
 
-            rectangle.setStrokeStyle(2, 0xffff00);
+            rectangle.setStrokeStyle(2, 0xd4a537, 0.9);
             rectangle.setVisible(false);
 
-            // Creem l'etiqueta amb el nom de la zona.
-            const etiqueta = this.add.text(cx, obj.y + 10, props.nomSala,
-                { fontSize: '16px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' }).setOrigin(0.5);
-
-            etiqueta.setDepth(21);
-            etiqueta.setVisible(false);
-            // Mostrem l'ocupació de la zona.
-            const ocupacio = this.add.text(cx, obj.y + 30, `0/${props.capacitat}`,
-                { fontSize: '13px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' }).setOrigin(0.5);
-
-            ocupacio.setDepth(21);
+            // Creem el rètol amb el nom i l'ocupació (tapa el que hi ha pintat al mapa).
+            const retol = crearRetol(this, cx, obj.y + RETOL_Y, props.nomSala);
+            actualitzarRetol(retol, 0, props.capacitat);
 
             this.zones[obj.name] = {
                 rectangle: rectangle,
-                etiqueta: etiqueta,
-                ocupacio: ocupacio,
+                retol: retol,
                 nom: props.nomSala,
                 capacitat: props.capacitat
             };
         });
+
+        quanArribiLaLletra(Object.values(this.zones).map((zona) => zona.retol));
 
         // Busquem el punt d'aparició del jugador
         const spawn = map.getObjectLayer('spawn').objects.find(
@@ -316,17 +310,19 @@ export class CasinoScene extends Phaser.Scene {
             eventBus.off('controls:bloquejar', this.rebreControls);
         });
 
-        // Creem l'àrea de proximitat del jugador.
+        // Creem l'àrea de proximitat del jugador: un cercle daurat suau que només
+        // surt quan hi ha algú a prop (ho decideix Multiplayer.actualitzarEspai).
         this.areaProximitat = this.add.circle(
             this.jugador.x,
             this.jugador.y,
             RADI_PROXIMITAT,
-            0x00ff00,
-            0.08
+            0xf6dc8b,
+            0.04
         );
 
-        this.areaProximitat.setStrokeStyle(2, 0x00ff00, 0.5);
+        this.areaProximitat.setStrokeStyle(1.5, 0xf6dc8b, 0.35);
         this.areaProximitat.setDepth(1);
+        this.areaProximitat.setVisible(false);
         this.jugador.setDepth(2);
 
     }
@@ -365,7 +361,7 @@ export class CasinoScene extends Phaser.Scene {
         for (const nom of Object.keys(this.zones)) {
             const zona = this.zones[nom];
             zona.rectangle.setVisible(nom === nomZona);
-            zona.etiqueta.setVisible(nom === nomZona);
+            marcarRetol(zona.retol, nom === nomZona);
         }
     }
 
@@ -375,14 +371,8 @@ export class CasinoScene extends Phaser.Scene {
             const zona = this.zones[nom];
             const quantitat = tots[nom] ?? 0;
 
-            zona.ocupacio.setText(`${quantitat}/${zona.capacitat}`);
-
-            if (quantitat >= zona.capacitat) {
-                zona.ocupacio.setText(`${quantitat}/${zona.capacitat} - Plena`);
-                zona.ocupacio.setColor('#ff0000');
-            } else {
-                zona.ocupacio.setColor('#ffffff');
-            }
+            // si és plena, la fitxa es posa vermella
+            actualitzarRetol(zona.retol, quantitat, zona.capacitat);
         }
     }
 

@@ -137,9 +137,11 @@ export class Multiplayer {
     }
 
     // Comprovem i ressaltem els jugadors propers.
+    // El cercle de proximitat només es veu quan hi ha algú a dins.
     actualitzarEspai() {
         const s = this.scene;
         const j = s.jugador;
+        let propers = 0;
 
         for (const c of this.remots.values()) {
             const distancia = Phaser.Math.Distance.Between(
@@ -147,11 +149,14 @@ export class Multiplayer {
             );
 
             if (distancia <= s.areaProximitat.radius) {
-                c.nom.setColor('#00ff00');
+                c.nom.setColor('#7dff9d');
+                propers++;
             } else {
                 c.nom.setColor('#ffffff');
             }
         }
+
+        s.areaProximitat.setVisible(propers > 0);
     }
 
     // Eliminem els avatars i el listener

@@ -255,7 +255,8 @@ onUnmounted(() => {
             <span class="maquina__marcador-text">fitxes</span>
         </div>
 
-        <!-- Els tres rodets, amb la línia de premi pel mig -->
+        <!-- Els tres rodets. Les fletxes dels costats marquen la línia de premi;
+             la línia només s'encén quan guanyes -->
         <div class="maquina__finestra" :class="{ 'maquina__finestra--guanya': !girant && premi !== null && premi > aposta }">
             <div v-for="(simbol, index) in rodets" :key="index" class="rodet" :class="{ 'rodet--girant': girant }">
                 <span class="rodet__simbol">{{ simbol }}</span>
@@ -479,16 +480,42 @@ onUnmounted(() => {
     animation: gira 0.12s linear infinite;
 }
 
-/* La línia de premi, de punta a punta */
+/* La línia de premi: dues fletxes daurades als costats, com a les màquines de veritat.
+   La línia de punta a punta només s'encén (en daurat) quan guanyes */
 .maquina__linia {
     position: absolute;
-    left: 6px;
-    right: 6px;
+    left: 2px;
+    right: 2px;
     top: 50%;
     height: 2px;
-    background: rgba(255, 70, 70, 0.75);
-    box-shadow: 0 0 8px rgba(255, 70, 70, 0.8);
+    margin-top: -1px;
     pointer-events: none;
+}
+
+.maquina__linia::before,
+.maquina__linia::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    border: 7px solid transparent;
+    transform: translateY(-50%);
+    filter: drop-shadow(0 0 3px rgba(246, 220, 139, 0.6));
+}
+
+.maquina__linia::before {
+    left: -2px;
+    border-left-color: var(--color-gold-light);
+}
+
+.maquina__linia::after {
+    right: -2px;
+    border-right-color: var(--color-gold-light);
+}
+
+.maquina__finestra--guanya .maquina__linia {
+    background: linear-gradient(90deg, transparent, var(--color-gold-light) 8% 92%, transparent);
+    box-shadow: 0 0 10px rgba(246, 220, 139, 0.9);
+    animation: linia 0.7s ease-in-out 3;
 }
 
 .maquina__resultat {
@@ -690,6 +717,10 @@ onUnmounted(() => {
             0 0 0 3px var(--color-wine-dark),
             0 0 30px rgba(246, 220, 139, 0.9);
     }
+}
+
+@keyframes linia {
+    50% { opacity: 0.35; }
 }
 
 @keyframes batega {
