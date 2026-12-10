@@ -5,15 +5,28 @@ const registrarSenyalitzacio = require('../../senyalitzacio-webrtc');
 // Importamos la configuración del movimiento de jugadores.
 const { configurarMovimiento } = require('./movimiento');
 // Xat general i de taula (MIG-06).
-const { configurarChat } = require('./chat');
+const { configurarChat, limpiarLimitesChat } = require('./chat');
 // Escurabutxaques: el resultat el decideix el servidor (MIG-08).
-const { configurarEscurabutxaques } = require('./escurabutxaques');
+const {
+    configurarEscurabutxaques,
+    limpiarCooldownEscurabutxaques
+} = require('./escurabutxaques');
 // Només es connecta qui ha iniciat sessió (MIG-07).
 const { configurarAutenticacio } = require('./autenticacio');
 // Ruleta: rondes compartides per taula (MIG-09).
 const { configurarRuleta } = require('./ruleta');
 // Blackjack: cartes, crupier i fitxes al servidor.
-const { configurarBlackjack } = require('./blackjack');
+const {
+    configurarBlackjack,
+    obtenerManoBlackjack,
+    eliminarManoBlackjack
+} = require('./blackjack');
+
+function limpiarEstadoTemporal(usuarioId) {
+    eliminarManoBlackjack(usuarioId);
+    limpiarCooldownEscurabutxaques(usuarioId);
+    limpiarLimitesChat(usuarioId);
+}
 
 // Función que configura los eventos de Socket.IO.
 function configurarSockets(io) {
@@ -30,7 +43,10 @@ function configurarSockets(io) {
         console.log('Jugador conectado:', socket.id);
 
         // Delegamos la gestión del jugador a su propio módulo.
-        configurarJugadores(io, socket);
+        configurarJugadores(io, socket, {
+            obtenerManoBlackjack,
+            alExpirar: limpiarEstadoTemporal
+        });
         registrarSenyalitzacio(io, socket);
         configurarChat(io, socket);
         configurarEscurabutxaques(io, socket);

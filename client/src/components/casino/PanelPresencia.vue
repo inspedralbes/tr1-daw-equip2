@@ -59,9 +59,18 @@ const { abierto, alternar } = usePlegable('presents')
         >
           <!-- Sustituimos la etiqueta de estado del lobby por la zona -->
           <template #etiqueta>
-            <span class="etiqueta-zona" :class="{ 'etiqueta-zona--activa': jugador.zona }">
-              <span aria-hidden="true">{{ buscarZona(jugador.zona).icono }}</span>
-              {{ buscarZona(jugador.zona).nombre }}
+            <span
+              class="etiqueta-zona"
+              :class="{
+                'etiqueta-zona--activa': jugador.zona,
+                'etiqueta-zona--reconnectant': jugador.reconectando,
+              }"
+            >
+              <template v-if="jugador.reconectando">Reconectant…</template>
+              <template v-else>
+                <span aria-hidden="true">{{ buscarZona(jugador.zona).icono }}</span>
+                {{ buscarZona(jugador.zona).nombre }}
+              </template>
             </span>
           </template>
         </JugadorItem>
@@ -164,6 +173,11 @@ const { abierto, alternar } = usePlegable('presents')
 }
 
 .etiqueta-zona--activa {
+  border-color: var(--color-gold);
+  color: var(--color-gold-light);
+}
+
+.etiqueta-zona--reconnectant {
   border-color: var(--color-gold);
   color: var(--color-gold-light);
 }
