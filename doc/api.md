@@ -159,3 +159,122 @@ node test-auth.mjs
 ```
 
 Prova el registre, el login (també amb l'usuari de prova `anna` / `Prova1234`), `/api/auth/jo` amb tokens vàlids, falsos i caducats, i la connexió del Socket.IO amb token i sense.
+
+## Estadístiques i rànquing (JOR-08)
+
+Les visites al casino, les partides i les coincidències entre jugadors es registren a la base de dades MySQL.
+
+### GET /api/estadistiques/resum
+
+Retorna les estadístiques de l'última visita de l'usuari.
+
+Requereix autenticació mitjançant JWT.
+
+**Resposta 200:**
+
+```json
+{
+  "entrada_el": "2026-12-10T10:00:00.000Z",
+  "sortida_el": "2026-12-10T10:10:00.000Z",
+  "companys": ["biel"],
+  "partides": {
+    "ruleta": 2,
+    "escurabutxaques": 3
+  },
+  "apostes": 5,
+  "apostat": 50,
+  "premis": 60,
+  "balanc": 10,
+  "premiMaxim": 30
+}
+```
+
+Si la visita encara està activa, `sortida_el` és `null`.
+
+Si l'usuari no ha visitat mai el casino, retorna un error 404 amb el codi `SENSE_VISITES`.
+
+### GET /api/estadistiques/perfil
+
+Retorna les estadístiques acumulades de l'usuari autenticat.
+
+Requereix autenticació mitjançant JWT.
+
+**Resposta 200:**
+
+```json
+{
+  "usuari": {
+    "id": 1,
+    "nom": "anna",
+    "foto": null,
+    "saldo": 1510
+  },
+  "partides": 5,
+  "partidesPerJoc": {
+    "ruleta": 2,
+    "escurabutxaques": 3
+  },
+  "apostes": 5,
+  "apostat": 50,
+  "premis": 60,
+  "balanc": 10,
+  "premiMaxim": 30,
+  "visites": 1,
+  "durada_segons": 600
+}
+```
+
+El premi màxim és `null` si l'usuari encara no té apostes registrades.
+
+Les visites i la durada acumulada corresponen a sessions finalitzades.
+
+### GET /api/ranking
+
+Ruta pública que retorna els 10 jugadors amb més fitxes.
+
+Els jugadors s'ordenen per saldo descendent i, en cas d'empat, per nom ascendent.
+
+**Resposta 200:**
+
+```json
+{
+  "ranquing": [
+    {
+      "posicio": 1,
+      "nom": "clara",
+      "foto": null,
+      "saldo": 3200
+    },
+    {
+      "posicio": 2,
+      "nom": "anna",
+      "foto": null,
+      "saldo": 1510
+    }
+  ]
+}
+```
+
+### Funcionament de la persistència
+
+- Les sessions es registren quan el jugador entra i surt del casino.
+- Les sessions es finalitzen quan el servidor detecta una desconnexió.
+- Les coincidències es registren entre els participants d'una mateixa sala de videotrucada.
+- Les tirades d'escurabutxaques es desen a les taules `partides` i `apostes`.
+- El saldo i les tirades d'escurabutxaques s'actualitzen dins d'una mateixa transacció.
+- El balanç es calcula restant les fitxes apostades dels premis rebuts.
+- Només es comptabilitzen les partides resoltes.
+
+### Limitacions
+
+Les tirades antigues que no es van desar a la base de dades no apareixen a les estadístiques.
+
+Les coincidències indiquen que els jugadors han compartit una sala de vídeo, no que hagin mantingut una conversa efectiva.
+
+Les sessions que queden obertes després d'una caiguda completa del servidor no es recuperen automàticament.
+
+Les partides d'una visita s'identifiquen mitjançant la data de creació de les apostes.
+
+### Integració amb el client
+
+S'han desactivat les simulacions de JAN-10 i JAN-12 perquè el resum, el perfil i el rànquing utilitzin les dades reals del servidor.

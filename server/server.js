@@ -11,6 +11,9 @@ const healthRouter = require('./routes/health');
 // Registre, inici de sessió i usuari actual (MIG-07).
 const authRouter = require('./routes/auth');
 
+// Estadístiques i rànquing (JOR-08).
+const estadistiquesRouter = require('./routes/estadistiques');
+
 // Fotos de perfil (JOR-06).
 const perfilRouter = require('./routes/perfil');
 
@@ -33,6 +36,7 @@ app.use('/api', healthRouter);
 app.use('/api', authRouter);
 app.use('/api', perfilRouter);
 app.use('/api', turnRouter);
+app.use('/api', estadistiquesRouter);
 
 // Servir les fotos de perfil dels usuaris (JOR-06).
 app.use('/uploads', express.static(
