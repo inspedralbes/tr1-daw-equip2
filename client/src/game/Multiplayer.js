@@ -1,4 +1,8 @@
 import { eventBus } from '../services/eventBus.js';
+import Phaser from 'phaser';
+import {
+    clauAvatar, animacioCaminar, fotogramaQuiet, colorPhaser, PEUS_Y, NOM_Y, ICONES_Y
+} from './personatges.js';
 
 export class Multiplayer {
 
@@ -12,21 +16,33 @@ export class Multiplayer {
         eventBus.on('xarxa:jugadors', this.rebreJugadors);
     }
 
-    // Creem l'avatar del jugador remot
+    // Creem l'avatar del jugador remot: anell de color als peus, el seu personatge i el nom
     crear(u) {
         const s = this.scene;
 
-        const sprite = s.add.sprite(0, 0, 'jugador', 32);
+        const avatar = clauAvatar(s, u.avatar);
 
-        const nom = s.add.text(0, -30, u.nombre, {
+        const anell = s.add.ellipse(0, PEUS_Y, 30, 10, colorPhaser(u.color), 0.55);
+
+        const sprite = s.add.sprite(0, 0, avatar, fotogramaQuiet('avall'));
+
+        const nom = s.add.text(0, NOM_Y, u.nombre, {
             fontSize: '13px',
             color: '#ffffff',
             backgroundColor: '#0f172a88'
         }).setOrigin(0.5);
 
-        const grup = s.add.container(u.x, u.y, [sprite, nom]).setDepth(22);
+        // Creem els indicadors de la videotrucada.
+        const icones = s.add.text(0, ICONES_Y, '', {
+            fontSize: '11px',
+            backgroundColor: '#0f172a88'
+        }).setOrigin(0.5);
 
-        const c = { grup, sprite, nom, dades: {} };
+        icones.setVisible(false);
+
+        const grup = s.add.container(u.x, u.y, [anell, sprite, nom, icones]).setDepth(22);
+
+        const c = { grup, anell, sprite, nom, icones, avatar, dades: {} };
 
         this.remots.set(u.id, c);
 
@@ -51,7 +67,8 @@ export class Multiplayer {
             const c = this.remots.get(u.id) || this.crear(u);
 
             c.nom.setText(u.nombre);
-            c.sprite.setTint(Number(u.color.replace('#', '0x')));
+            c.anell.setFillStyle(colorPhaser(u.color), 0.55);
+            this.actualitzarIcones(c, u);
             const anterior = c.dades;
 
             if (u.x !== anterior.x || u.y !== anterior.y) {
@@ -69,19 +86,39 @@ export class Multiplayer {
 
             c.dades = { ...u };
 
-            // Animem el jugador segons la seva direcció
+            // Animem el seu personatge segons la direcció
             if (u.movent) {
-                c.sprite.anims.play(`caminar-${u.direccio}`, true);
+                c.sprite.anims.play(animacioCaminar(c.avatar, u.direccio), true);
             } else {
                 c.sprite.anims.stop();
-                c.sprite.setFrame(s.frameQuiets[u.direccio]);
+                c.sprite.setFrame(fotogramaQuiet(u.direccio));
             }
         }
     }
 
+    // Actualitzem els indicadors de la videotrucada.
+    actualitzarIcones(c, u) {
+        const icones = [];
+
+        if (u.enLlamada) {
+            icones.push('📞');
+
+            if (!u.microActivo) {
+                icones.push('🎙️❌');
+            }
+
+            if (!u.camaraActiva) {
+                icones.push('📷❌');
+            }
+        }
+
+        c.icones.setText(icones.join(''));
+        c.icones.setVisible(icones.length > 0);
+    }
 
     // Detectem els canvis del jugador local
     actualitzar() {
+        this.actualitzarEspai();
         const s = this.scene;
 
         const pos = {
@@ -97,6 +134,29 @@ export class Multiplayer {
             this.ultimaPosicio = signatura;
             eventBus.emit('jugador-mogut-local', pos);
         }
+    }
+
+    // Comprovem i ressaltem els jugadors propers.
+    // El cercle de proximitat només es veu quan hi ha algú a dins.
+    actualitzarEspai() {
+        const s = this.scene;
+        const j = s.jugador;
+        let propers = 0;
+
+        for (const c of this.remots.values()) {
+            const distancia = Phaser.Math.Distance.Between(
+                j.x, j.y, c.grup.x, c.grup.y
+            );
+
+            if (distancia <= s.areaProximitat.radius) {
+                c.nom.setColor('#7dff9d');
+                propers++;
+            } else {
+                c.nom.setColor('#ffffff');
+            }
+        }
+
+        s.areaProximitat.setVisible(propers > 0);
     }
 
     // Eliminem els avatars i el listener

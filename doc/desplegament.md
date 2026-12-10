@@ -215,8 +215,8 @@ Per veure els últims desplegaments: `tail /var/log/casinoplaza-desplegaments.lo
 
 ## Base de dades a producció (HUG-08)
 
-- A producció només es munta [`docker/mysql/init/01-esquema.sql`](../docker/mysql/init/01-esquema.sql). El fitxer `02-dades-prova.sql` és només per a desenvolupament: té usuaris amb una contrasenya coneguda i no ha d'arribar mai al servidor.
-- MySQL executa l'esquema només el primer cop, quan el volum és buit. Si s'afegeix un altre fitxer d'esquema, s'ha d'afegir també al `docker-compose.prod.yml`, i al servidor s'aplica a mà, perquè la BD ja existeix.
+- A producció es munten l'esquema i les migracions: [`01-esquema.sql`](../docker/mysql/init/01-esquema.sql) i [`03-mig09-ruleta.sql`](../docker/mysql/init/03-mig09-ruleta.sql). El fitxer `02-dades-prova.sql` és només per a desenvolupament: té usuaris amb una contrasenya coneguda i no ha d'arribar mai al servidor.
+- MySQL executa aquests fitxers només el primer cop, quan el volum és buit. Si s'afegeix un altre fitxer d'esquema, s'ha d'afegir també al `docker-compose.prod.yml`, i al servidor s'aplica a mà, perquè la BD ja existeix (vegeu [Aplicar una migració](#aplicar-una-migració-a-producció)).
 - Les dades es guarden al volum `casinoplaza-prod_db_data` i es conserven entre desplegaments.
 
 ### Crear les taules a producció (un sol cop)
@@ -238,6 +238,27 @@ docker compose -f docker-compose.prod.yml exec db sh -c 'mysql -uroot -p"$MYSQL_
 ```
 
 Si la primera comprovació no surt 0, **no s'esborra el volum**: vol dir que ja hi ha dades, i l'esquema s'ha d'aplicar d'una altra manera.
+
+### Aplicar una migració a producció
+
+Quan arriba un fitxer nou (p. ex. `03-mig09-ruleta.sql`), la BD de producció ja existeix i MySQL no l'executa sol. S'aplica a mà just després del desplegament, amb una còpia abans. Les contrasenyes les llegeix el contenidor, no surten per pantalla:
+
+```bash
+cd /opt/casinoplaza
+
+# 1. còpia de seguretat de la bd
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' > /root/copia-abans-migracio-$(date +%Y%m%d-%H%M).sql
+
+# 2. mirar si ja està aplicada (cada migració diu quines columnes afegeix)
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SHOW COLUMNS FROM partides"'
+
+# 3. aplicar-la (només un cop: si es repeteix, MySQL diu que la columna ja existeix)
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < docker/mysql/init/03-mig09-ruleta.sql
+```
+
+| Migració | Aplicada a producció |
+|---|---|
+| `03-mig09-ruleta.sql` (ruleta per taules, MIG-09) | 09/12, amb la v0.4.0. Còpia d'abans: `/root/copia-abans-mig09-20261209-1847.sql` |
 
 ## Servidor TURN (HUG-07)
 
@@ -359,6 +380,8 @@ Les posa el Nginx del servidor a totes les respostes ([`deploy/nginx/casinoplaza
 
 A més, Nginx ja no diu quina versió és (`server_tokens off`) i amaga que el backend és Express (`X-Powered-By`).
 
+**Revisat amb una eina en línia** (09/12, v0.3.1): [Mozilla Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=g2.daw.inspedralbes.cat) dona una **A+** (115/100, 12 de 12 proves superades). Per tornar-ho a comprovar, n'hi ha prou amb obrir l'enllaç.
+
 ### La CSP
 
 ```text
@@ -397,4 +420,4 @@ Revisió del 09/12: es van mirar **tots els commits de totes les branques** (141
 | HUG-06 | Fet: HTTPS des del 30/11 (v0.1.0) i la càmera provada des d'un altre ordinador el 02/12 |
 | HUG-07 | Fet: coturn a producció des del 02/12 (v0.2.1), provat amb les dades del mòbil (relay per UDP i per TLS). Vegeu [Servidor TURN](#servidor-turn-hug-07). Les credencials temporals les fa en Ricardo (RIC-13) |
 | HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
-| HUG-09 | Fet a `dev` el 09/12: capçaleres de seguretat i CSP provada amb Chrome, límit de pujada coherent i cap secret a l'historial ([Seguretat](#seguretat-hug-09)). Falta passar-ho per una eina en línia quan arribi a producció |
+| HUG-09 | Fet: a producció des de la v0.3.1 (09/12). Capçaleres de seguretat i CSP, límit de pujada coherent i cap secret a l'historial. Mozilla Observatory: **A+** ([Seguretat](#seguretat-hug-09)) |

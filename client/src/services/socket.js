@@ -39,6 +39,14 @@ function registrarEscuchas() {
   // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
+  // Ruleta (MIG-09): recibimos los cambios y resultados de cada mesa.
+  // Los traduce services/ruleta.js al formato del store.
+  socket.on(EVENTOS.ESTADO_MESA_RULETA, (estado) => {
+    eventBus.emit("ruleta:estado", estado)
+  })
+  socket.on(EVENTOS.RESULTADO_RULETA, (resultado) => {
+    eventBus.emit("ruleta:resultado", resultado)
+  })
 
   // Estado de la conexión (JAN-13): para explicar al jugador qué pasa si se corta.
   // 'connect' y 'disconnect' son del socket; 'reconnect_attempt' es del gestor (socket.io).
@@ -46,7 +54,6 @@ function registrarEscuchas() {
   socket.on('connect', () => conexion.alConectar())
   socket.on('disconnect', (motivo) => conexion.alDesconectar(motivo))
   socket.io.on('reconnect_attempt', (numero) => conexion.alReintentar(numero))
-
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -208,4 +215,13 @@ export function actualizarPosicion(posicion) {
 // Enviar l'estat de la videotrucada al servidor.
 export function actualizarEstadoLlamada(datos) {
   emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
+}
+// Entramos en la mesa de ruleta más cercana.
+export function entrarMesaRuleta() {
+  return emitirConRespuesta(EVENTOS.ENTRAR_MESA_RULETA, {})
+}
+
+// Enviamos una apuesta y esperamos la respuesta del servidor.
+export function apostarRuleta(apuesta) {
+  return emitirConRespuesta(EVENTOS.APOSTAR_RULETA, apuesta)
 }

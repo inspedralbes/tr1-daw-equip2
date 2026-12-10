@@ -1,27 +1,46 @@
 /*
- * Tema base de CasinoPlaza.
+ * Tema de CasinoPlaza: «casino de luxe».
+ * Tapet verd profund, or amb degradat metàl·lic i granat (el de la moqueta del mapa).
  * Tots els colors, tipografies i mides surten d'aquí: als components feu servir
  * sempre les variables, mai valors directes.
  */
 :root {
-  /* Colors principals */
-  --color-felt: #0f5132; /* tapet verd de les taules */
-  --color-felt-dark: #0a3622;
-  --color-gold: #d4a017; /* accent: fitxes, títols, botó principal */
-  --color-gold-light: #f2c94c;
-  --color-red: #b3261e; /* errors i accions perilloses */
-  --color-red-light: #e5534b;
+  /* Tapet verd de les taules */
+  --color-felt: #0e5a37;
+  --color-felt-dark: #073220;
+  --color-felt-light: #15784b;
+
+  /* Or: fitxes, marcs, títols i botó principal */
+  --color-gold: #d9b24c;
+  --color-gold-light: #f6dc8b;
+  --color-gold-dark: #9a7424;
+
+  /* Granat: la moqueta del mapa, la capçalera i les accions perilloses */
+  --color-wine: #7a1f2b;
+  --color-wine-dark: #45101a;
+
+  /* Errors */
+  --color-red: #b3261e;
+  --color-red-light: #ef6a62;
 
   /* Fons i superfícies */
-  --color-bg: #0b1410;
-  --color-surface: #13221b;
-  --color-surface-raised: #1b2f25;
-  --color-border: #2c4a3b;
+  --color-bg: #05110b; /* el més fosc: el fons dels camps de text */
+  --color-surface: #0b1f16;
+  --color-surface-raised: #123024;
+  --color-border: #2f5442;
+  --color-border-gold: rgba(217, 178, 76, 0.45);
 
   /* Text */
-  --color-text: #f1efe7;
-  --color-text-muted: #a9b8ae;
-  --color-text-on-gold: #1a1405;
+  --color-text: #f7f1e1;
+  --color-text-muted: #b6c3b5;
+  --color-text-on-gold: #2a1d04;
+
+  /* Degradats */
+  --gradient-gold: linear-gradient(180deg, #fbe7a1 0%, #e2bd5a 38%, #b68a2c 72%, #8c6418 100%);
+  --gradient-gold-hover: linear-gradient(180deg, #fff3c8 0%, #f0cd6c 40%, #c79a36 74%, #9c7322 100%);
+  --gradient-wine: linear-gradient(180deg, #92273a 0%, #5c1622 100%);
+  --gradient-surface: linear-gradient(180deg, rgba(21, 56, 41, 0.97) 0%, rgba(8, 27, 19, 0.97) 100%);
+  --gradient-felt: radial-gradient(120% 90% at 50% 0%, #136a43 0%, #0b4429 45%, #06281a 100%);
 
   /* Tipografia */
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -30,6 +49,7 @@
   --font-size-md: 1rem;
   --font-size-lg: 1.25rem;
   --font-size-xl: 1.75rem;
+  --font-size-2xl: 2.25rem;
 
   /* Espais i formes */
   --space-1: 0.25rem;
@@ -38,8 +58,27 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --shadow-card: 0 4px 0 rgba(0, 0, 0, 0.35);
-  --transition-fast: 120ms ease-out;
+  --space-12: 3rem;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* Ombres i brillantors */
+  --shadow-card:
+    0 18px 40px rgba(0, 0, 0, 0.55),
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-gold: 0 0 0 1px rgba(217, 178, 76, 0.55), 0 0 22px rgba(217, 178, 76, 0.22);
+  --shadow-inset: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+  --text-glow-gold: 0 0 14px rgba(246, 220, 139, 0.45), 0 2px 0 #4d370c;
+
+  /* Vidre: panells translúcids damunt del joc (xat, presents, vídeo) */
+  --color-glass: rgba(5, 22, 14, 0.38);
+  --color-glass-strong: rgba(5, 22, 14, 0.8);
+  --color-glass-item: rgba(18, 48, 36, 0.78);
+  --blur-glass: blur(3px) saturate(1.1);
+
+  --transition-fast: 140ms ease-out;
+  --transition: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }

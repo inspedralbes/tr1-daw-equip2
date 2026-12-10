@@ -29,17 +29,36 @@ const color = defineModel({ type: String, default: null })
   gap: var(--space-3);
 }
 
+/* Cada color és una fitxa de pòquer: el color el posa la plantilla, i el cantell a ratlles blanques,
+   aquest ::after (amb una màscara perquè només es vegi l'anell de fora) */
 .color {
-  width: 36px;
-  height: 36px;
-  border: 3px solid transparent;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: 2px solid rgba(0, 0, 0, 0.45);
   border-radius: 50%;
   cursor: pointer;
-  box-shadow: 0 0 0 2px var(--color-border);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.color::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.85) 0 14deg, transparent 14deg 45deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 58%, #000 60%);
+  mask: radial-gradient(circle, transparent 0 58%, #000 60%);
+  pointer-events: none;
+}
+
+.color:hover {
+  transform: translateY(-2px) rotate(-10deg);
 }
 
 .color--triat {
-  border-color: var(--color-text);
-  box-shadow: 0 0 0 2px var(--color-gold);
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 3px var(--color-gold-light), 0 0 16px rgba(246, 220, 139, 0.6);
 }
 </style>
