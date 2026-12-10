@@ -120,6 +120,15 @@ function vistaMa(ma) {
   };
 }
 
+function obtenerManoBlackjack(usuarioId) {
+  const ma = mans.get(usuarioId);
+  return ma ? vistaMa(ma) : null;
+}
+
+function eliminarManoBlackjack(usuarioId) {
+  mans.delete(usuarioId);
+}
+
 // ── Socket.IO ──
 
 function configurarBlackjack(io, socket) {
@@ -138,7 +147,7 @@ function configurarBlackjack(io, socket) {
     ma.acabada = true;
     ma.resultat = resultatMa(ma.jugador, ma.crupier);
     ma.premi = calcularPremi(ma.resultat, ma.aposta);
-    mans.delete(socket.id);
+    if (mans.get(ma.usuariId) === ma) mans.delete(ma.usuariId);
     return ma.premi > 0 ? ajustarSaldo(ma.usuariId, ma.premi) : obtenirSaldo(ma.usuariId);
   }
 
@@ -149,7 +158,7 @@ function configurarBlackjack(io, socket) {
   function maEnJoc() {
     const jugador = jugadores.get(socket.id);
     if (!jugador || jugador.estado !== 'casino') return { error: 'Has d\'estar dins del casino.' };
-    const ma = mans.get(socket.id);
+    const ma = mans.get(socket.data.usuari.id);
     if (!ma) return { error: 'No tens cap mà en joc.' };
     if (ma.ocupada) return { error: 'Espera un moment.' };
     return { ma };
@@ -182,7 +191,7 @@ function configurarBlackjack(io, socket) {
         error: `L'aposta ha de ser un nombre enter entre ${APOSTA_MINIMA} i ${APOSTA_MAXIMA}.`
       };
     }
-    if (mans.has(socket.id)) return { ok: false, error: 'Ja tens una mà en joc.' };
+    if (mans.has(socket.data.usuari.id)) return { ok: false, error: 'Ja tens una mà en joc.' };
 
     const usuariId = socket.data.usuari.id;
     const baralla = crearBaralla();
@@ -205,12 +214,12 @@ function configurarBlackjack(io, socket) {
 
     // Es marca abans d'anar a la BD: dues peticions alhora no poden obrir dues mans.
     ma.ocupada = true;
-    mans.set(socket.id, ma);
+    mans.set(usuariId, ma);
     let saldo;
     try {
       saldo = await ajustarSaldo(usuariId, -datos.aposta);
     } catch (error) {
-      mans.delete(socket.id);
+      if (mans.get(usuariId) === ma) mans.delete(usuariId);
       if (error instanceof errors.SaldoInsuficient) return { ok: false, error: 'No tens prou fitxes.' };
       throw error;
     }
@@ -258,10 +267,6 @@ function configurarBlackjack(io, socket) {
     return { ok: true, ma: vistaMa(ma), saldo };
   });
 
-  // Si es desconnecta a mitja mà, l'aposta es perd (com si s'aixequés de la taula).
-  socket.on('disconnect', () => {
-    mans.delete(socket.id);
-  });
 }
 
 module.exports = {
@@ -274,6 +279,8 @@ module.exports = {
   calcularPremi,
   apostaValida,
   vistaMa,
+  obtenerManoBlackjack,
+  eliminarManoBlackjack,
   APOSTA_MINIMA,
   APOSTA_MAXIMA
 };

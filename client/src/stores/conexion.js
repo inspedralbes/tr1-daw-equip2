@@ -5,10 +5,9 @@ import { defineStore } from 'pinia'
 //   'inactiva'     → no hemos entrado (o hemos salido nosotros): no hay nada que avisar
 //   'conectada'    → todo bien
 //   'reconectando' → se ha cortado y Socket.IO lo está reintentando solo
+//   'recuperando'  → el socket ha vuelto y el servidor está restaurando la partida
 //   'caida'        → muchos intentos sin respuesta, o el servidor nos ha echado
 //   'recuperada'   → vuelve a haber conexión, pero el servidor ya no recuerda la partida
-//                    ⚠️ hasta MIG-10 (volver al mismo sitio en menos de 30 s): entonces este
-//                    estado desaparece y se pasa directamente a 'conectada'.
 const INTENTOS_HASTA_CAIDA = 5 // ~15 s con los tiempos de espera por defecto de Socket.IO
 
 export const useConexionStore = defineStore('conexion', () => {
@@ -20,7 +19,12 @@ export const useConexionStore = defineStore('conexion', () => {
 
   function alConectar() {
     const veniaDeUnCorte = estado.value === 'reconectando' || estado.value === 'caida'
-    estado.value = veniaDeUnCorte ? 'recuperada' : 'conectada'
+    estado.value = veniaDeUnCorte ? 'recuperando' : 'conectada'
+    intentos.value = 0
+  }
+
+  function alRecuperar(ok, expirado = false) {
+    estado.value = ok ? 'conectada' : expirado ? 'recuperada' : 'caida'
     intentos.value = 0
   }
 
@@ -44,5 +48,5 @@ export const useConexionStore = defineStore('conexion', () => {
     if (numero >= INTENTOS_HASTA_CAIDA) estado.value = 'caida'
   }
 
-  return { estado, intentos, alConectar, alDesconectar, alReintentar }
+  return { estado, intentos, alConectar, alRecuperar, alDesconectar, alReintentar }
 })

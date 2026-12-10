@@ -38,6 +38,8 @@ Cada jugador registrat tindrà les dades següents:
 - `estado`: estat actual del jugador (`lobby` o `casino`).
 - `x` i `y`: coordenades actuals del jugador dins del casino.
 - `zona`: zona del casino on es troba el jugador.
+- `reconectando`: indica que el jugador ha perdut temporalment la connexió i conserva
+  l'estat durant el període de gràcia.
 
 Exemple:
 
@@ -74,6 +76,11 @@ Payload:
 }
 ```
 
+En una reconexió automàtica, el client envia `recuperar: true`. Si la pàgina s'ha
+recarregat, un registre normal del mateix compte també recupera l'estat pendent.
+El servidor només recupera el registre associat a la identitat validada del
+*handshake*; no accepta cap identificador de jugador del payload.
+
 El servidor valida les dades rebudes:
 
 - El nom és **el del compte** de la sessió (MIG-07): el `nombre` que envia el client no es fa servir, perquè ningú es pugui fer passar per un altre.
@@ -92,6 +99,26 @@ Registre correcte:
 }
 ```
 
+Recuperació correcta:
+
+```json
+{
+  "ok": true,
+  "recuperado": true,
+  "jugador": { "id": "socket456", "estado": "casino", "x": 400, "y": 250 },
+  "jugadores": [
+    { "id": "socket456", "estado": "casino", "x": 400, "y": 250 },
+    { "id": "socket789", "estado": "lobby", "x": null, "y": null }
+  ],
+  "manoBlackjack": null
+}
+```
+
+La llista completa de jugadors també es retorna al camp `jugadores` de l'ACK.
+`manoBlackjack` conté la mà activa del jugador o `null`. Si el client demana
+explícitament recuperar-la després de l'expiració, el servidor respon
+`codigo: "RECUPERACION_EXPIRADA"`; un registre normal comença una partida nova.
+
 Registre rebutjat:
 
 ```json
@@ -105,6 +132,7 @@ Errors possibles:
 
 - `Ja estàs registrat.`
 - `Dades de registre no vàlides.`
+- `RECUPERACION_EXPIRADA` (al camp `codigo`): la finestra de recuperació ha acabat.
 - `El nom ha de tenir entre 2 i 20 caràcters.`
 - `Aquest nom ja està en ús. Tria un altre.`
 - `Tria un avatar.`
@@ -114,7 +142,9 @@ Errors possibles:
 
 **Direcció:** Servidor → Client
 
-Envia al jugador que acaba de registrar-se la llista completa dels jugadors connectats, incloent-hi el mateix jugador.
+En un registre nou, envia al jugador la llista completa dels jugadors connectats,
+incloent-hi el mateix jugador. En una recuperació no s'emet aquest esdeveniment:
+la llista actualitzada s'inclou al camp `jugadores` de l'ACK de `registrarJugador`.
 
 Payload:
 
@@ -637,10 +667,16 @@ Errors (en català): `Has d'estar dins del casino.`, `Has d'estar a prop d'una t
 1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.
 2. El client estableix una connexió amb el servidor Socket.IO amb el token al *handshake*. Si el token no és vàlid, la connexió es rebutja (`TOKEN_INVALID`).
 3. El client envia `registrarJugador` amb l'avatar i el color. El nom és el del compte.
-4. El servidor valida les dades rebudes.
-5. Si les dades són correctes, crea i emmagatzema el jugador.
-6. El servidor envia `listaJugadores` al jugador que acaba de registrar-se.
-7. El servidor emet `jugadorConectado` a la resta de jugadors registrats.
+   Si és una reconexió automàtica, inclou `recuperar: true`.
+4. El servidor valida les dades i comprova la identitat autenticada.
+5. Si hi ha un registre pendent del mateix compte dins dels 30 segons, el servidor
+   restaura el jugador existent;
+   altrament, si és un registre nou vàlid, crea i emmagatzema el jugador.
+6. En un registre nou, el servidor envia `listaJugadores`. En una recuperació,
+   inclou la llista actualitzada a l'ACK com a `jugadores`.
+7. El servidor emet `jugadorConectado` a la resta en un registre nou. En una
+   recuperació, els altres jugadors reben `jugadorDesconectado` per l'ID antic
+   i `jugadorConectado` pel nou.
 8. El servidor respon al client mitjançant l'ACK amb `{ "ok": true }`.
 9. Si el registre és rebutjat, respon amb `{ "ok": false, "error": "..." }`.
 
@@ -649,8 +685,21 @@ Errors (en català): `Has d'estar dins del casino.`, `Has d'estar a prop d'una t
 1. Un jugador perd la connexió o tanca la pàgina.
 2. Socket.IO detecta la desconnexió mitjançant l'esdeveniment intern `disconnect`.
 3. El servidor comprova si el jugador estava registrat.
-4. Si estava registrat, l'elimina de la llista de jugadors connectats.
-5. El servidor emet `jugadorDesconectado` a la resta de jugadors registrats.
+4. Si és una pèrdua de transport (`transport close`, `transport error` o `ping timeout`),
+   el servidor marca el jugador com a `reconectando` i conserva la posició, la zona,
+   la sessió del casino i l'estat de joc durant 30 segons. Emet `jugadorActualizado`;
+   els altres clients mostren l'estat temporal.
+5. Si el mateix compte torna abans de 30 segons amb un token vàlid, el servidor
+   substitueix l'ID del socket i restaura el jugador, la posició, la sessió del casino
+   i l'estat de joc. La mà activa de blackjack i la participació en la ronda de ruleta
+   es conserven; la recuperació no torna a cobrar l'aposta. El socket recuperat rep la
+   llista actualitzada al camp `jugadores` de l'ACK de `registrarJugador`, no mitjançant
+   `listaJugadores`. Si correspon, es torna a unir a la sala de ruleta i rep l'estat de
+   la ronda. A la resta els envia `jugadorDesconectado` per l'ID antic i
+   `jugadorConectado` pel nou.
+6. Si no torna abans de 30 segons, el servidor elimina el registre i emet
+   `jugadorDesconectado`. Les sortides voluntàries i les desconnexions iniciades pel
+   servidor continuen eliminant el jugador immediatament.
 
 ## 6. Zones, ocupació i proximitat al bar (MIG-05)
 

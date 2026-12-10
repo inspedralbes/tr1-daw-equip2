@@ -157,6 +157,41 @@ function difundirEstado(io, ronda) {
   });
 }
 
+function hayJugadorEnGraciaEnMesa(io, mesaId) {
+  return Array.from(jugadores.values()).some(jugador => {
+    if (
+      jugador.estado !== 'casino' ||
+      obtenerMesaRuleta(jugador.x, jugador.y) !== mesaId
+    ) {
+      return false;
+    }
+
+    return jugador.reconectando ||
+      io.sockets.sockets.get(jugador.id)?.connected === true;
+  });
+}
+
+function esperarMesa(io, mesaId, ronda, esperaMs) {
+  ronda.temporizadorSiguiente = setTimeout(() => {
+    if (mesas.get(mesaId) !== ronda) return;
+
+    ronda.temporizadorSiguiente = null;
+
+    if (!io.sockets.adapter.rooms.get(mesaId)?.size) {
+      if (hayJugadorEnGraciaEnMesa(io, mesaId)) {
+        esperarMesa(io, mesaId, ronda, 1000);
+      } else {
+        mesas.delete(mesaId);
+      }
+      return;
+    }
+
+    iniciarRonda(io, mesaId).catch(error => {
+      console.error('Error iniciando otra ronda:', error);
+    });
+  }, esperaMs);
+}
+
 // Inicia una ronda. La promesa de inicialización evita que dos
 // jugadores creen dos partidas al entrar simultáneamente.
 async function iniciarRonda(io, mesaId) {
@@ -289,23 +324,8 @@ async function resolverRonda(io, mesaId) {
     }))
   });
 
-  // Espera cinco segundos antes de abrir otra ronda.
-  ronda.temporizadorSiguiente = setTimeout(() => {
-    if (mesas.get(mesaId) !== ronda) return;
-
-    ronda.temporizadorSiguiente = null;
-
-    // Si ya no queda nadie en la mesa, no abrimos otra ronda (así no se llenan
-    // las partidas vacías). Empezará otra cuando alguien se acerque.
-    if (!io.sockets.adapter.rooms.get(mesaId)?.size) {
-      mesas.delete(mesaId);
-      return;
-    }
-
-    iniciarRonda(io, mesaId).catch(error => {
-      console.error('Error iniciando otra ronda:', error);
-    });
-  }, 5000);
+  // La mesa conserva el resultado durante la gracia aunque el último socket se haya ido.
+  esperarMesa(io, mesaId, ronda, 5000);
 }
 
 // Mete al jugador en la sala de una mesa y le manda el estado de la ronda

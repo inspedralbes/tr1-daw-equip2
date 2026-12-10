@@ -35,6 +35,10 @@ const MAQUINA_VALIDA = /^slot_(0[1-9]|10)$/;
 const DURADA_TIRADA_MS = 2000;
 const ultimaTirada = new Map();
 
+function limpiarCooldownEscurabutxaques(usuarioId) {
+  ultimaTirada.delete(usuarioId);
+}
+
 // Tres símbols a l'atzar. crypto.randomInt és un generador segur i sense biaix.
 function generarRodets() {
   return [0, 1, 2].map(() => SIMBOLS[crypto.randomInt(SIMBOLS.length)]);
@@ -81,14 +85,16 @@ function configurarEscurabutxaques(io, socket) {
     }
 
     const ara = Date.now();
+    const usuariId = socket.data.usuari.id;
 
-    if (ara - (ultimaTirada.get(socket.id) || 0) < DURADA_TIRADA_MS) {
+    const tiradaAnterior = ultimaTirada.get(usuariId);
+    if (ara - (tiradaAnterior?.hora ?? 0) < DURADA_TIRADA_MS) {
       return responderTirada({ ok: false, error: 'La màquina encara gira.' });
     }
 
     // Es marca abans d'anar a la BD: així dues peticions alhora no poden fer dues tirades.
-    ultimaTirada.set(socket.id, ara);
-    const usuariId = socket.data.usuari.id;
+    const marcaTirada = { hora: ara };
+    ultimaTirada.set(usuariId, marcaTirada);
 
     try {
     // Generar el resultat de la tirada.
@@ -106,7 +112,9 @@ function configurarEscurabutxaques(io, socket) {
       responderTirada({ ok: true, rodets, premi, saldo: saldoNou });
     } catch (error) {
       // Si no s'ha pogut tirar, es pot tornar a provar de seguida (p. ex. amb una aposta més petita).
-      ultimaTirada.delete(socket.id);
+      if (ultimaTirada.get(usuariId) === marcaTirada) {
+        ultimaTirada.delete(usuariId);
+      }
 
       if (error instanceof errors.SaldoInsuficient) {
         return responderTirada({ ok: false, error: 'No tens prou fitxes.' });
@@ -117,9 +125,6 @@ function configurarEscurabutxaques(io, socket) {
     }
   });
 
-  socket.on('disconnect', () => {
-    ultimaTirada.delete(socket.id);
-  });
 }
 
 module.exports = {
@@ -128,5 +133,6 @@ module.exports = {
   PREMIS_TRIO,
   generarRodets,
   calcularPremi,
-  apostaValida
+  apostaValida,
+  limpiarCooldownEscurabutxaques
 };
