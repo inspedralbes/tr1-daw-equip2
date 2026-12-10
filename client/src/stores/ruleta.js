@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useSesionStore } from '@/stores/sesion'
+import { useVisitaStore } from '@/stores/visita'
 import { eventBus } from '@/services/eventBus'
 
 // Store de la ruleta (JAN-09): el estado de la ronda de MI mesa.
@@ -58,7 +59,7 @@ export const useRuletaStore = defineStore('ruleta', () => {
 
     if (apostado > 0) {
       miResultado.value = { ronda, ...resultat, apostado, premio }
-      // JAN-10 añadirá aquí: useVisitaStore().partidaJugada('ruleta') (para el resumen)
+      useVisitaStore().partidaJugada('ruleta') // cuenta para el resumen (JAN-10)
       // Lo apostado ya se restó al apostar: ahora se suma lo que te devuelven.
       if (Number.isFinite(saldoResultat)) sesion.actualitzarSaldo(saldoResultat)
       else if (premio > 0) sesion.actualitzarSaldo(sesion.saldo + premio)
