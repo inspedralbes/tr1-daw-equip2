@@ -1,7 +1,16 @@
 // Repositori d'usuaris (JOR-02). Tot el SQL d'usuaris és aquí.
 // Regla: les consultes porten SEMPRE paràmetres (?), mai valors concatenats al text SQL.
 const pool = require('./pool');
-const { UsuariExistent, UsuariNoTrobat, SaldoInsuficient, DadesInvalides } = require('./errors');
+const {
+  UsuariExistent,
+  UsuariNoTrobat,
+  SaldoInsuficient,
+  DadesInvalides,
+  RecargaNoDisponible
+} = require('./errors');
+
+const FICHAS_RECARGA = 200;
+const SALDO_MAXIM_RECARGA = 50;
 
 // Columnes que es poden mostrar al client. Sense contrasenya_hash.
 const COLUMNES_PUBLIQUES = 'id, nom, foto, saldo, ultima_recarrega, creat_el';
@@ -94,6 +103,79 @@ async function ajustarSaldo(id, delta) {
   }
 }
 
+// Concedeix la recàrrega només si el compte continua complint totes les condicions.
+async function reclamarRecargaDiaria(id) {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new DadesInvalides('L’identificador de l’usuari no és vàlid');
+  }
+
+  const connexio = await pool.getConnection();
+  try {
+    await connexio.beginTransaction();
+
+    // El bloqueig de fila serialitza els reclams del mateix compte, també entre servidors.
+    const [files] = await connexio.execute(
+      `SELECT saldo, ultima_recarrega, UTC_TIMESTAMP() AS ara
+       FROM usuaris
+       WHERE id = ?
+       FOR UPDATE`,
+      [id],
+    );
+
+    if (files.length === 0) throw new UsuariNoTrobat(id);
+
+    const usuari = files[0];
+    if (usuari.saldo >= SALDO_MAXIM_RECARGA) {
+      throw new RecargaNoDisponible(
+        'SALDO_NO_ELEGIBLE',
+        'Només pots reclamar-la si tens menys de 50 fitxes.',
+      );
+    }
+
+    const ara = new Date(usuari.ara).getTime();
+    const ultimaRecarga = usuari.ultima_recarrega
+      ? new Date(usuari.ultima_recarrega).getTime()
+      : null;
+    const interval24Hores = 24 * 60 * 60 * 1000;
+
+    if (ultimaRecarga !== null && ara - ultimaRecarga < interval24Hores) {
+      throw new RecargaNoDisponible(
+        'RECARGA_EN_ESPERA',
+        'La recàrrega només està disponible cada 24 hores.',
+      );
+    }
+
+    // La condició també s'aplica a l'UPDATE: no s'accepta un canvi de dades entre lectures.
+    const [actualitzacio] = await connexio.execute(
+      `UPDATE usuaris
+       SET saldo = saldo + ?, ultima_recarrega = UTC_TIMESTAMP()
+       WHERE id = ?
+         AND saldo < ?
+         AND (ultima_recarrega IS NULL
+           OR ultima_recarrega <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR))`,
+      [FICHAS_RECARGA, id, SALDO_MAXIM_RECARGA],
+    );
+
+    if (actualitzacio.affectedRows !== 1) {
+      throw new Error('No s’ha pogut confirmar la recàrrega a la base de dades.');
+    }
+
+    const [saldoActualitzat] = await connexio.execute(
+      'SELECT saldo FROM usuaris WHERE id = ?',
+      [id],
+    );
+    if (saldoActualitzat.length === 0) throw new UsuariNoTrobat(id);
+
+    await connexio.commit();
+    return saldoActualitzat[0].saldo;
+  } catch (error) {
+    await connexio.rollback();
+    throw error;
+  } finally {
+    connexio.release();
+  }
+}
+
 // Actualitzar la foto de perfil d'un usuari (JOR-06).
 async function actualitzarFoto(id, foto) {
   const [resultat] = await pool.execute(
@@ -108,4 +190,13 @@ async function actualitzarFoto(id, foto) {
   return await cercarPerId(id);
 }
 
-module.exports = { crearUsuari, cercarPerId, cercarPerNom, cercarCredencials, ajustarSaldo, actualitzarFoto };
+module.exports = {
+  crearUsuari,
+  cercarPerId,
+  cercarPerNom,
+  cercarCredencials,
+  ajustarSaldo,
+  reclamarRecargaDiaria,
+  FICHAS_RECARGA,
+  actualitzarFoto
+};

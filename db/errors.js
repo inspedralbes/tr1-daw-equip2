@@ -33,4 +33,18 @@ class DadesInvalides extends Error {
   }
 }
 
-module.exports = { UsuariExistent, UsuariNoTrobat, SaldoInsuficient, DadesInvalides };
+class RecargaNoDisponible extends Error {
+  constructor(codi, missatge) {
+    super(missatge);
+    this.name = 'RecargaNoDisponible';
+    this.codi = codi;
+  }
+}
+
+module.exports = {
+  UsuariExistent,
+  UsuariNoTrobat,
+  SaldoInsuficient,
+  DadesInvalides,
+  RecargaNoDisponible
+};

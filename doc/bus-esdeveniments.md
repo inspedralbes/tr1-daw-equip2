@@ -28,6 +28,7 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `ruleta:estado` | Vue → Vue | El que envia el servidor a `estadoMesaRuleta` (MIG-09), tal qual. `socket.js` el passa a `services/ruleta.js`, que el tradueix per al store |
 | `ruleta:resultado` | Vue → Vue | El que envia el servidor a `resultadoRuleta`: el número i els premis de la ronda. També el tradueix `services/ruleta.js` |
 | `ruleta:estat` | Vue → Phaser | L'estat sencer de la ronda de ruleta (`{ ronda, fase, fiFase, apostes, resultat, premis }`) cada vegada que canvia, o `null` en aixecar-se de la taula (JAN-09). En `girant` encara no se sap el número: arriba a `resultat` quan la fase passa a `resultat` |
+| `caja:obrir` | Phaser → Vue | En prémer E a prop de la caixa, Vue mostra el panell de recàrrega (MIG-11) |
 
 ## Aplicació al casino
 
