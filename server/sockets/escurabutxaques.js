@@ -8,8 +8,7 @@
 const crypto = require('crypto');
 const EVENTOS = require('../../shared/eventos');
 const { jugadores } = require('./jugadores');
-const { ajustarSaldo } = require('./saldo');
-const { errors } = require('../../db');
+const { errors, escurabutxaques } = require('../../db');
 
 // Els mateixos símbols que pinta el client (PhaserCanvas.vue).
 const SIMBOLS = ['🍒', '🍋', '🔔', '⭐', '🍇', '7️⃣'];
@@ -92,16 +91,17 @@ function configurarEscurabutxaques(io, socket) {
     const usuariId = socket.data.usuari.id;
 
     try {
-      // 1. Es resta l'aposta. Si no n'hi ha prou, la BD no canvia res i dona SaldoInsuficient.
-      let saldoNou = await ajustarSaldo(usuariId, -datos.aposta);
+    // Generar el resultat de la tirada.
+    const rodets = generarRodets();
+    const premi = calcularPremi(rodets, datos.aposta);
 
-      // 2. El resultat i, si n'hi ha, el premi.
-      const rodets = generarRodets();
-      const premi = calcularPremi(rodets, datos.aposta);
-
-      if (premi > 0) {
-        saldoNou = await ajustarSaldo(usuariId, premi);
-      }
+    // Desar la partida, l'aposta i actualitzar el saldo.
+    const saldoNou = await escurabutxaques.registrarTirada(
+    usuariId,
+    datos.aposta,
+    rodets,
+    premi
+    );
 
       responderTirada({ ok: true, rodets, premi, saldo: saldoNou });
     } catch (error) {

@@ -1,7 +1,7 @@
-const { usuaris } = require('../../db');
+const { usuaris,sessions } = require('../../db');
 const EVENTOS = require('../../shared/eventos');
 const { SPAWN, SPAWN_PASILLO, ZONAS, obtenerZona } = require('../../shared/zonas');
-
+const coincidencies = require('./coincidencies');
 const jugadores = new Map();
 
 // Devuelve los jugadores que están dentro de una zona.
@@ -230,30 +230,46 @@ function configurarJugadores(io, socket) {
   });
 
   // Cambia al jugador entre el lobby y el casino.
-  socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, (datos, responder) => {
+  // Cambia al jugador entre el lobby y el casino.
+  socket.on(EVENTOS.ACTUALIZAR_ESTADO_JUGADOR, async (datos, responder) => {
     const responderEstado =
       typeof responder === 'function' ? responder : () => {};
 
     const jugador = jugadores.get(socket.id);
 
     if (!jugador) {
-      return responderEstado({
-        ok: false,
-        error: 'El jugador no está registrado.'
-      });
+    return responderEstado({
+      ok: false,
+      error: 'El jugador no està registrat.'
+    });
     }
 
     if (!datos || !['lobby', 'casino'].includes(datos.estado)) {
       return responderEstado({
         ok: false,
-        error: 'Estado no vàlid.'
+        error: 'Estat no vàlid.'
       });
     }
 
+    // Evitar canvis simultanis i sessions duplicades.
+    if (socket.data.canviantEstat) {
+      return responderEstado({
+        ok: false,
+        error: 'S\'està processant el canvi d\'estat.'
+      });
+    }
+
+    if (jugador.estado === datos.estado) {
+      return responderEstado({ ok: true, jugador });
+    }
+
+    socket.data.canviantEstat = true;
+
     const zonaAnterior = jugador.zona;
 
-    if (datos.estado === 'casino') {
-      const entrada = elegirPuntoEntrada(socket.id);
+    try {
+      if (datos.estado === 'casino') {
+        const entrada = elegirPuntoEntrada(socket.id);
 
       if (!entrada) {
         return responderEstado({
@@ -262,19 +278,58 @@ function configurarJugadores(io, socket) {
         });
       }
 
+      // Registrar l'entrada a la base de dades (JOR-08).
+      const sessioId = await sessions.iniciarSessio(
+        socket.data.usuari.id
+      );
+
+      // Si s'ha desconnectat durant la consulta, tanquem la sessió.
+      if (!socket.connected) {
+        await sessions.finalitzarSessio(sessioId);
+        return;
+      }
+
+      // Comprovar l'aforament després de la consulta.
+      const entradaActual = elegirPuntoEntrada(socket.id);
+
+      if (!entradaActual) {
+        await sessions.finalitzarSessio(sessioId);
+
+        return responderEstado({
+          ok: false,
+          error: 'La recepció està plena.'
+        });
+      }
+
+      socket.data.sessioCasinoId = sessioId;
+
       jugador.estado = 'casino';
-      jugador.x = entrada.x;
-      jugador.y = entrada.y;
-      jugador.zona = entrada.zona;
+      jugador.x = entradaActual.x;
+      jugador.y = entradaActual.y;
+      jugador.zona = entradaActual.zona;
       jugador.direccio = 'avall';
       jugador.movent = false;
+
     } else {
+      // Tancar les coincidències abans de finalitzar la visita.
+      await coincidencies.finalitzar(socket.id);
+      // Registrar la sortida del casino (JOR-08).
+      if (socket.data.sessioCasinoId) {
+        await sessions.finalitzarSessio(
+          socket.data.sessioCasinoId
+        );
+
+        socket.data.sessioCasinoId = null;
+      }
+
+      if (!socket.connected) return;
+
       jugador.estado = 'lobby';
       jugador.x = null;
       jugador.y = null;
       jugador.zona = null;
 
-      // Limpiamos el estado de la videollamada.
+      // Netejar l'estat de la videotrucada.
       jugador.enLlamada = false;
       jugador.microActivo = false;
       jugador.camaraActiva = false;
@@ -289,8 +344,18 @@ function configurarJugadores(io, socket) {
 
     io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
 
-    console.log('Estado actualizado:', jugador);
     responderEstado({ ok: true, jugador });
+
+    }  catch (error) {
+      console.error('Error en la sessió del casino:', error);
+
+      responderEstado({
+        ok: false,
+        error: 'No s\'ha pogut actualitzar la sessió.'
+      });
+    } finally {
+      socket.data.canviantEstat = false;
+   }
   });
 
   // Actualizar el estado de la videollamada (JOR-04).
@@ -318,22 +383,36 @@ function configurarJugadores(io, socket) {
     io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
   });
 
-  socket.on('disconnect', () => {
-    const jugador = jugadores.get(socket.id);
+  socket.on('disconnect', async () => {
+  const jugador = jugadores.get(socket.id);
 
-    if (!jugador) return;
+  if (!jugador) return;
 
-    const zonaAnterior = jugador.zona;
+  const zonaAnterior = jugador.zona;
 
-    jugadores.delete(socket.id);
+  jugadores.delete(socket.id);
 
-    notificarCambioZona(io, jugador, zonaAnterior, null);
+  notificarCambioZona(io, jugador, zonaAnterior, null);
 
-    console.log('Jugador desconectado:', jugador);
+  for (const [id] of jugadores) {
+    io.to(id).emit(
+      EVENTOS.JUGADOR_DESCONECTADO,
+      socket.id
+    );
+  }
 
-    for (const [id] of jugadores) {
-      io.to(id).emit(EVENTOS.JUGADOR_DESCONECTADO, socket.id);
-    }
+    // Tancar la sessió si el jugador es desconnecta.
+    const sessioId = socket.data.sessioCasinoId;
+
+    socket.data.sessioCasinoId = null;
+
+    if (sessioId) {
+      try {
+        await sessions.finalitzarSessio(sessioId);
+      } catch (error) {
+        console.error('Error en tancar la sessió:', error);
+     }
+   }
   });
 }
 

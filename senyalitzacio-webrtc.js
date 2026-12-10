@@ -7,6 +7,7 @@
 // Esdeveniments (documentats a doc/protocol-webrtc.md):
 //   client -> servidor   webrtc:join, webrtc:leave, webrtc:offer, webrtc:answer, webrtc:ice
 //   servidor -> client   webrtc:peers, webrtc:peer-left, webrtc:offer, webrtc:answer, webrtc:ice, webrtc:error
+const coincidencies = require('./server/sockets/coincidencies');
 const EVENTOS = require('./shared/eventos');
 const { jugadores } = require('./server/sockets/jugadores');
 // TODO (MIG-02): quan existeixi shared/eventos.js, moure aquests noms allà.
@@ -28,13 +29,20 @@ const nomDeSala = (sala) => `video:${sala}`;
 
 function registrarSenyalitzacio(io, socket) {
   // Treu el socket de la seva sala de vídeo i avisa la resta.
- function sortirDeLaSala() {
+function sortirDeLaSala() {
   const sala = socket.data.videoSala;
   if (!sala) return;
 
   socket.leave(nomDeSala(sala));
   socket.data.videoSala = null;
-  socket.to(nomDeSala(sala)).emit(EVENTS.PEER_LEFT, { id: socket.id });
+
+  socket.to(nomDeSala(sala)).emit(
+    EVENTS.PEER_LEFT,
+    { id: socket.id }
+  );
+
+  // Finalitzar les coincidències de la videotrucada (JOR-08).
+  coincidencies.finalitzar(socket.id);
 
   // Netejar l'estat de la videotrucada (JOR-04).
   const jugador = jugadores.get(socket.id);
@@ -75,6 +83,9 @@ function registrarSenyalitzacio(io, socket) {
         return;
       }
     }
+    // No iniciar trucades mentre el jugador surt del casino.
+    if (socket.data.canviantEstat) return;
+
     // Si ja era en una altra sala, en surt primer.
     if (socket.data.videoSala) sortirDeLaSala();
 
@@ -94,6 +105,16 @@ function registrarSenyalitzacio(io, socket) {
     socket.data.videoSala = sala;
     socket.join(nomDeSala(sala));
     socket.emit(EVENTS.PEERS, { sala, peers: presents });
+    // Registrar amb qui coincideix el jugador (JOR-08).
+    if (sala === 'roulette' || sala === 'blackjack') {
+      for (const participant of presents) {
+      const altreSocket = io.sockets.sockets.get(participant.id);
+
+    if (altreSocket) {
+      coincidencies.iniciar(socket, altreSocket);
+    }
+  }
+}
   });
 
   socket.on(EVENTS.LEAVE, sortirDeLaSala);
