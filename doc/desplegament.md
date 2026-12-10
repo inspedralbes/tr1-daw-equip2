@@ -117,8 +117,9 @@ Els contenidors publiquen els ports només a `127.0.0.1`, així que des de fora 
 | [`client/nginx.conf`](../client/nginx.conf) | Nginx de dins del client: qualsevol ruta de Vue torna `index.html`, el JS i el CSS amb hash es guarden a la caché del navegador, i un fitxer de `/assets/` que no existeix dona 404 |
 | [`deploy/nginx/casinoplaza.conf`](../deploy/nginx/casinoplaza.conf) | Nginx del servidor: HTTPS i proxy cap als contenidors |
 | [`.env.prod.example`](../.env.prod.example) | Variables de producció. Al servidor es copia a `.env` i s'hi posen contrasenyes noves |
+| [`deploy/copia-bd.sh`](../deploy/copia-bd.sh) i [`deploy/restaurar-bd.sh`](../deploy/restaurar-bd.sh) | Còpia de seguretat de la BD i de les fotos, i comprovar-la o restaurar-la ([Còpies de seguretat](#còpies-de-seguretat)) |
 
-La CI valida `docker-compose.prod.yml`, compila les dues imatges i aixeca els contenidors a cada PR: tots han de sortir `healthy` i `/api/health` ha de contestar. Així un Dockerfile trencat es veu abans d'arribar al servidor.
+La CI valida `docker-compose.prod.yml`, compila les dues imatges i aixeca els contenidors a cada PR: tots han de sortir `healthy` i `/api/health` ha de contestar. També fa una còpia de la BD i la restaura en un MySQL a part. Així un Dockerfile trencat es veu abans d'arribar al servidor.
 
 Per a l'equip:
 
@@ -176,7 +177,7 @@ Si `nginx -t` falla, es torna a la versió d'abans amb `cp /root/casinoplaza.bak
 /opt/casinoplaza/deploy/desplegar.sh
 ```
 
-L'script baixa l'última versió de `main`, aixeca els contenidors i espera que tots estiguin `healthy`, esborra les imatges velles, actualitza Nginx si n'ha canviat la configuració i apunta el desplegament al registre.
+L'script baixa l'última versió de `main`, fa una còpia de la BD, aixeca els contenidors i espera que tots estiguin `healthy`, esborra les imatges velles, actualitza el cron de les còpies i Nginx si n'ha canviat la configuració, i apunta el desplegament al registre.
 
 ## Desplegament automàtic (HUG-10)
 
@@ -246,8 +247,8 @@ Quan arriba un fitxer nou (p. ex. `03-mig09-ruleta.sql`), la BD de producció ja
 ```bash
 cd /opt/casinoplaza
 
-# 1. còpia de seguretat de la bd
-docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction "$MYSQL_DATABASE"' > /root/copia-abans-migracio-$(date +%Y%m%d-%H%M).sql
+# 1. còpia de seguretat de la bd (queda a /var/backups/casinoplaza)
+deploy/copia-bd.sh
 
 # 2. mirar si ja està aplicada (cada migració diu quines columnes afegeix)
 docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SHOW COLUMNS FROM partides"'
@@ -259,6 +260,49 @@ docker compose -f docker-compose.prod.yml exec -T db sh -c 'mysql -uroot -p"$MYS
 | Migració | Aplicada a producció |
 |---|---|
 | `03-mig09-ruleta.sql` (ruleta per taules, MIG-09) | 09/12, amb la v0.4.0. Còpia d'abans: `/root/copia-abans-mig09-20261209-1847.sql` |
+
+### Còpies de seguretat
+
+Cada nit a les 3:30 (hora del servidor), i també abans de cada desplegament, es fa una còpia de la BD i de les fotos de perfil amb [`deploy/copia-bd.sh`](../deploy/copia-bd.sh):
+
+| | |
+|---|---|
+| On | `/var/backups/casinoplaza/`. Només les pot llegir root, perquè hi ha els hashos de les contrasenyes |
+| Fitxers | `bd-AAAAMMDD-HHMMSS.sql.gz` (el `mysqldump` de la BD) i `fotos-AAAAMMDD-HHMMSS.tar.gz` (la carpeta `uploads/`) |
+| Quantes | Les dels últims 7 dies. Les més velles s'esborren soles |
+| Quan | Cada nit, amb el cron [`deploy/cron/casinoplaza-copia`](../deploy/cron/casinoplaza-copia), i a cada desplegament abans d'aixecar els contenidors nous |
+| Registre | `/var/log/casinoplaza-copies.log` |
+| Comprovació | Si el `mysqldump` es talla a mitges, la còpia no es desa i el registre diu `ERROR`. A cada PR, la CI fa una còpia i la restaura en un MySQL a part |
+
+Les còpies són al mateix servidor: protegeixen d'un error (una migració que va malament, un volum esborrat), però no de perdre el servidor sencer. Per guardar-ne una fora, des del teu ordinador: `scp root@g2.daw.inspedralbes.cat:/var/backups/casinoplaza/bd-*.sql.gz .`
+
+**Comprovar una còpia** sense tocar producció. La carrega en un MySQL temporal i diu quantes files té cada taula:
+
+```bash
+cd /opt/casinoplaza
+deploy/restaurar-bd.sh --prova /var/backups/casinoplaza/bd-20261211-033001.sql.gz
+```
+
+**Restaurar-la a producció.** Demana que escriguis `RESTAURAR`, abans fa una còpia de com està ara i atura el servidor Node mentre dura (els jugadors es desconnecten uns segons):
+
+```bash
+deploy/restaurar-bd.sh /var/backups/casinoplaza/bd-20261211-033001.sql.gz
+
+# les fotos, si cal, a mà
+docker compose -f docker-compose.prod.yml exec -T server tar xzf - -C /app < /var/backups/casinoplaza/fotos-20261211-033001.tar.gz
+```
+
+**El primer cop.** El desplegament que porta aquests fitxers a `main` encara fa servir el `desplegar.sh` d'abans, que no instal·la el cron. Per això, el primer cop s'instal·la a mà i es fa la primera còpia:
+
+```bash
+cd /opt/casinoplaza
+install -m 644 deploy/cron/casinoplaza-copia /etc/cron.d/casinoplaza-copia
+systemctl is-active cron     # ha de dir «active»
+deploy/copia-bd.sh
+deploy/restaurar-bd.sh --prova "$(ls -t /var/backups/casinoplaza/bd-*.sql.gz | head -1)"
+```
+
+A partir d'aquí, si el fitxer del cron canvia, `desplegar.sh` el copia sol.
 
 ## Servidor TURN (HUG-07)
 
@@ -419,5 +463,5 @@ Revisió del 09/12: es van mirar **tots els commits de totes les branques** (141
 |---|---|
 | HUG-06 | Fet: HTTPS des del 30/11 (v0.1.0) i la càmera provada des d'un altre ordinador el 02/12 |
 | HUG-07 | Fet: coturn a producció des del 02/12 (v0.2.1), provat amb les dades del mòbil (relay per UDP i per TLS). Vegeu [Servidor TURN](#servidor-turn-hug-07). Les credencials temporals les fa en Ricardo (RIC-13) |
-| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Falta la còpia de seguretat de la BD |
+| HUG-08 | Fet: `restart: unless-stopped`, healthchecks, volums persistents (MySQL i imatges pujades) i a la BD de producció només l'esquema, amb les taules ja creades (01/12). Còpia de la BD i de les fotos cada nit i abans de cada desplegament, amb les dels últims 7 dies i un script per comprovar-les i restaurar-les ([Còpies de seguretat](#còpies-de-seguretat)). Al servidor el cron s'instal·la a mà el primer cop |
 | HUG-09 | Fet: a producció des de la v0.3.1 (09/12). Capçaleres de seguretat i CSP, límit de pujada coherent i cap secret a l'historial. Mozilla Observatory: **A+** ([Seguretat](#seguretat-hug-09)) |
