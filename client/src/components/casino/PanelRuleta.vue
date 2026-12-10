@@ -481,20 +481,33 @@ function posicioNumero(numero) {
   background: var(--color-felt-light);
 }
 
+/* Apostes de fora del tapet, en files:
+   vermell i negre / parell, senar, 1-18 i 19-36 / dotzenes / columnes */
 .apostes-externes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 4px var(--space-2);
 }
 
+/* cada grup té tantes columnes com opcions (abans eren 3 sempre i no hi cabia el text) */
 .aposta__grup {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
+}
+
+.aposta__grup--color,
+.aposta__grup--dotzena,
+.aposta__grup--columna {
+  grid-column: 1 / -1;
 }
 
 .opcio {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: var(--space-2) 2px;
   background: rgba(0, 0, 0, 0.25);
   font-size: var(--font-size-sm);
