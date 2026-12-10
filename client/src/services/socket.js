@@ -8,7 +8,6 @@ import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
 import { useConexionStore } from '@/stores/conexion'
-import { useRuletaStore } from '@/stores/ruleta'
 import { useVisitaStore } from '@/stores/visita'
 import { eventBus } from './eventBus.js'
 
@@ -41,6 +40,14 @@ function registrarEscuchas() {
   // Chat (JAN-07): cada mensaje que reparte el servidor va al store.
   const chat = useChatStore()
   socket.on(EVENTOS.MENSAJE_CHAT, (mensaje) => chat.agregar(mensaje))
+  // Ruleta (MIG-09): recibimos los cambios y resultados de cada mesa.
+  // Los traduce services/ruleta.js al formato del store.
+  socket.on(EVENTOS.ESTADO_MESA_RULETA, (estado) => {
+    eventBus.emit("ruleta:estado", estado)
+  })
+  socket.on(EVENTOS.RESULTADO_RULETA, (resultado) => {
+    eventBus.emit("ruleta:resultado", resultado)
+  })
 
   // Estado de la conexión (JAN-13): para explicar al jugador qué pasa si se corta.
   // 'connect' y 'disconnect' son del socket; 'reconnect_attempt' es del gestor (socket.io).
@@ -48,11 +55,6 @@ function registrarEscuchas() {
   socket.on('connect', () => conexion.alConectar())
   socket.on('disconnect', (motivo) => conexion.alDesconectar(motivo))
   socket.io.on('reconnect_attempt', (numero) => conexion.alReintentar(numero))
-
-  // Ruleta (JAN-09): el estado entero de la ronda de mi mesa.
-  const ruleta = useRuletaStore()
-  socket.on(EVENTOS.ESTAT_RULETA, (estado) => ruleta.establecer(estado))
-
 }
 
 // Abre la conexión. Devuelve una promesa con el id del socket cuando ya está conectado,
@@ -128,12 +130,6 @@ export async function actualizarEstado(estado) {
 // canal: 'general' (todo el casino) o 'mesa' (los de mi zona). La zona la decide el servidor.
 export function enviarMensaje(canal, texto) {
   return emitirConRespuesta(EVENTOS.ENVIAR_MENSAJE, { canal, text: texto })
-}
-
-// Apuesta en la ruleta y espera la confirmación del servidor (JAN-09).
-// apuesta: { tipus, valor, quantitat }
-export function apostarRuleta(apuesta) {
-  return emitirConRespuesta(EVENTOS.APOSTAR_RULETA, apuesta)
 }
 
 // Enviem la tirada al servidor i esperem el resultat (RIC-07).
@@ -225,4 +221,13 @@ export function actualizarPosicion(posicion) {
 // Enviar l'estat de la videotrucada al servidor.
 export function actualizarEstadoLlamada(datos) {
   emitir(EVENTOS.ACTUALIZAR_ESTADO_LLAMADA, datos)
+}
+// Entramos en la mesa de ruleta más cercana.
+export function entrarMesaRuleta() {
+  return emitirConRespuesta(EVENTOS.ENTRAR_MESA_RULETA, {})
+}
+
+// Enviamos una apuesta y esperamos la respuesta del servidor.
+export function apostarRuleta(apuesta) {
+  return emitirConRespuesta(EVENTOS.APOSTAR_RULETA, apuesta)
 }

@@ -155,8 +155,11 @@ async function enviar() {
 .acces__modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  gap: 4px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--color-border-gold);
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
@@ -171,9 +174,15 @@ async function enviar() {
   cursor: pointer;
 }
 
+.acces__mode {
+  border-radius: var(--radius-pill);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
 .acces__mode[aria-pressed='true'] {
-  background: var(--color-gold);
+  background: var(--gradient-gold);
   color: var(--color-text-on-gold);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 0 12px rgba(246, 220, 139, 0.3);
 }
 
 .camp {

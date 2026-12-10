@@ -9,8 +9,11 @@ const {
 const {
   ZONAS,
   obtenerZona,
-  posicionValida
+  posicionValida,
+  MESAS_RULETA,
+  obtenerMesaRuleta
 } = require('../../shared/zonas');
+const { entrarEnMesa, salirDeMesa } = require('./ruleta');
 
 const INTERVALO_MOVIMIENTO = 100;
 const VELOCIDAD_MAXIMA = 160;
@@ -117,6 +120,31 @@ function limpiarProximidadBar(io, jugador) {
   jugadoresCercaBar.delete(jugador.id);
 }
 
+// Mantiene al jugador en la sala de la mesa de ruleta que tiene al lado:
+// entra al acercarse a una mesa (y recibe el estado de la ronda), cambia si
+// pasa a la otra y sale al alejarse. El panel no tiene que pedir nada.
+function actualizarSalaRuleta(io, socket, jugador) {
+  if (!socket) return;
+
+  const mesaAnterior = MESAS_RULETA.find(mesa =>
+    socket.rooms.has(mesa.id)
+  )?.id ?? null;
+
+  // La mesa más cercana, con la posición del servidor (null si no hay ninguna al lado).
+  const mesaActual = obtenerMesaRuleta(jugador.x, jugador.y);
+
+  if (mesaAnterior === mesaActual) return;
+
+  if (mesaAnterior) salirDeMesa(socket, mesaAnterior);
+
+  if (mesaActual) {
+    entrarEnMesa(io, socket, mesaActual).catch(error => {
+      console.error('Error entrando en la ruleta:', error);
+      salirDeMesa(socket, mesaActual);
+    });
+  }
+}
+
 function actualizarPosicion(jugador, datos, ahora, io) {
   const zonaAnterior = jugador.zona;
   const zonaNueva = obtenerZona(datos.x, datos.y);
@@ -136,6 +164,13 @@ function actualizarPosicion(jugador, datos, ahora, io) {
 
   // Comprobamos la proximidad al bar después de actualizar la posición.
   actualizarProximidadBar(io, jugador);
+
+  // Actualizamos también la sala de ruleta según su nueva posición.
+  actualizarSalaRuleta(
+    io,
+    io.sockets.sockets.get(jugador.id),
+    jugador
+  );
 
   posicionesPendientes.set(jugador.id, {
     id: jugador.id,
@@ -162,6 +197,11 @@ function configurarMovimiento(io) {
 
         if (jugador) {
           limpiarProximidadBar(io, jugador);
+        }
+
+        // Abandonamos cualquier mesa de ruleta al volver al lobby.
+        for (const mesa of MESAS_RULETA) {
+          if (socket.rooms.has(mesa.id)) salirDeMesa(socket, mesa.id);
         }
 
         posicionesPendientes.delete(socket.id);

@@ -185,9 +185,9 @@ Els estats disponibles són:
 - `lobby`: el jugador es troba al vestíbul.
 - `casino`: el jugador es troba dins del casino.
 
-Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`) i la zona corresponent.
+Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`, el punt `playerSpawn` del mapa) i la zona corresponent.
 
-El servidor també comprova que la zona de recepció no hagi arribat a la seva capacitat màxima.
+Si la recepció ja és plena, el jugador no es queda fora: apareix al passadís de sobre la recepció (el punt `spawnPassadis` de la capa `spawn` del mapa), que no és cap zona. El client col·loca el jugador a les `x` i `y` que rep. Només es rebutja l'entrada (`La recepció està plena.`) si el mapa no té aquest punt.
 
 **Resposta del servidor (ACK):**
 
@@ -551,7 +551,85 @@ Errors (ja en català): `Has d'estar dins del casino.`, `Has de ser a una taula 
 
 **Pendent:** desar les mans a `partides` i `apostes` (JOR-08). La columna `partides.joc` és un `ENUM('ruleta', 'escurabutxaques')`: caldrà afegir-hi `'blackjack'`.
 
-**Client:** `client/src/services/blackjack.js` (les quatre jugades) i `client/src/components/casino/PanelBlackjack.vue` (sense estils encara), que surt a `CasinoView` quan ets a la zona. Prova: `cd client && node test-blackjack.mjs`.
+**Client:** `client/src/services/blackjack.js` (les quatre jugades) i `client/src/components/casino/PanelBlackjack.vue`, que surt a `CasinoView` quan ets a la zona. Prova: `cd client && node test-blackjack.mjs`.
+
+### 3.12. Ruleta: entrarMesaRuleta, apostarRuleta, estadoMesaRuleta i resultadoRuleta (MIG-09)
+
+A la zona `roulette` hi ha dues taules (`roulette_01` i `roulette_02`, capa `interactives` del mapa). Cada taula té la seva ronda i tothom qui hi és juga la mateixa. **Tot ho porta el servidor**: el temps, el número (amb `crypto.randomInt`) i els premis.
+
+**Com entres a una taula:** ho decideix el servidor per la posició. Quan et mous a menys de 100 px del centre d'una taula (`RADIO_MESA_RULETA` a `shared/zonas.js`), et fica a la sala de Socket.IO de la taula i t'envia l'estat. Quan te n'allunyes, et treu i t'envia `{ "mesaId": null }`. El client també ho pot demanar amb `entrarMesaRuleta` (el panell ho fa en sortir, per si l'estat s'ha perdut).
+
+**Una ronda:**
+
+| Fase (`estado`) | Durada | Què passa |
+|---|---|---|
+| `apostant` | 20 s | Es pot apostar. `cierre` diu quan s'acaben les apostes |
+| `girant` | 4 s | La ruleta gira. Ja no es pot apostar |
+| `resolta` | 5 s | Arriba `resultadoRuleta` amb el número i els premis. Després comença una altra ronda |
+
+Si quan s'acaba la pausa ja no queda ningú a la taula, no se n'obre cap més: tornarà a començar quan algú s'hi acosti.
+
+| Esdeveniment | Direcció | Payload |
+|---|---|---|
+| `entrarMesaRuleta` | Client → Servidor (amb resposta) | `{}` → `{ "ok": true, "mesaId": "roulette_01" }` |
+| `apostarRuleta` | Client → Servidor (amb resposta) | `{ "tipo": "color", "valor": "rojo", "cantidad": 25 }` → `{ "ok": true, "saldo": 975 }` |
+| `estadoMesaRuleta` | Servidor → els de la taula | L'estat de la ronda (a sota) |
+| `resultadoRuleta` | Servidor → els de la taula | El número i les apostes amb el premi |
+
+**Apostes** (`cantidad`: un enter de l'1 al 100; es resta del saldo en apostar):
+
+| `tipo` | `valor` | Es torna (amb l'aposta) |
+|---|---|---|
+| `numero` | 0–36 | × 36 |
+| `color` | `rojo` o `negro` | × 2 |
+| `paridad` | `par` o `impar` | × 2 |
+| `mitad` | `bajo` (1–18) o `alto` (19–36) | × 2 |
+| `docena` | 1, 2 o 3 | × 3 |
+| `columna` | 1, 2 o 3 | × 3 |
+
+Amb el 0 només guanya qui hi ha apostat com a número. De moment el panell (JAN-09) només ofereix número, color i parell/senar.
+
+**estadoMesaRuleta** (quan algú entra, quan algú aposta i a cada canvi de fase):
+
+```json
+{
+  "mesaId": "roulette_01",
+  "partidaId": 153,
+  "estado": "apostant",
+  "cierre": 1765300000000,
+  "numero": null,
+  "color": null,
+  "apuestas": [
+    { "usuarioId": 6, "jugador": "hugo", "tipo": "color", "valor": "rojo", "cantidad": 25, "premio": 0, "saldo": 975, "pagoCorrecto": true }
+  ]
+}
+```
+
+- `partidaId`: la fila de `partides` de la ronda (el panell l'ensenya com a número de ronda).
+- `numero` i `color` (`rojo`, `negro` o `verde`): només en `resolta`, per a qui arriba durant la pausa.
+- `{ "mesaId": null }`: ja no ets a cap taula.
+
+**resultadoRuleta:**
+
+```json
+{
+  "mesaId": "roulette_01",
+  "numero": 17,
+  "color": "negro",
+  "apuestas": [
+    { "usuarioId": 6, "jugador": "hugo", "tipo": "color", "valor": "rojo", "cantidad": 25, "premio": 0, "saldo": 975, "pagoCorrecto": true }
+  ]
+}
+```
+
+- `premio`: les fitxes que es tornen per aquella aposta (0 si perd). Ja s'han sumat al saldo a la BD.
+- `pagoCorrecto: false`: no s'ha pogut pagar (error de la BD); el servidor ho apunta al registre.
+
+Errors (en català): `Has d'estar dins del casino.`, `Has d'estar a prop d'una taula de ruleta.`, `No s'ha pogut iniciar la taula de ruleta.`, `No estàs dins d'una taula de ruleta.`, `Les apostes estan tancades.`, `Aposta no vàlida.`, `No s'ha pogut identificar el teu compte.`, `No tens prou fitxes.` i `No s'ha pogut registrar l'aposta.`
+
+**BD:** cada ronda és una fila de `partides` (`joc = 'ruleta'`, amb `mesa_id`, `estat`, `tanca_apostes_el` i `resolta_el`) i cada aposta, una fila d'`apostes`. Les columnes noves són a `docker/mysql/init/03-mig09-ruleta.sql`. Els scripts d'inici només s'executen amb el volum buit: en una BD que ja existeix (producció) cal executar aquell `ALTER TABLE` a mà.
+
+**Client:** `client/src/services/ruleta.js` tradueix aquests esdeveniments al format del panell (`stores/ruleta.js`, en català: `vermell`, `parell`…), i `client/src/components/casino/PanelRuleta.vue` és el panell, que surt a `CasinoView` quan ets a la zona.
 
 ## 4. Flux de connexió i registre
 
@@ -646,13 +724,13 @@ s'emeten quan el jugador canvia de zona.
 - Les posicions dels jugadors es difonen en lots cada 100 ms.
 - Només es processen els moviments dels jugadors que es troben dins del casino.
 - Només poden fer servir el xat els jugadors que es troben dins del casino.
-- Els resultats dels jocs (de moment, l'escurabutxaques) els decideix sempre el servidor.
+- Els resultats dels jocs (escurabutxaques, blackjack i ruleta) els decideix sempre el servidor.
 
 ## 8. Versionat
 
 Aquesta és la versió 1 del protocol de comunicació.
 
-Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real, el xat general i de taula, i l'escurabutxaques.
+Inclou el registre i la gestió dels jugadors, els canvis d'estat entre el lobby i el casino, la sincronització dels moviments en temps real, el xat general i de taula, l'escurabutxaques, el blackjack i la ruleta.
 
 
 ## 9. Credencials temporals TURN (RIC-13)

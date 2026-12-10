@@ -1,225 +1,239 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import { useRuletaStore } from '@/stores/ruleta'
 import { useSesionStore } from '@/stores/sesion'
 import { apostar, sentarse } from '@/services/ruleta'
 import { eventBus } from '@/services/eventBus'
-import { NUMEROS, IMPORTES, APUESTA_MAXIMA, colorDe, describir, validar } from '@/data/ruleta'
+import {
+  NUMEROS,
+  OPCIONS_APOSTA,
+  TIPOS,
+  IMPORTES,
+  APUESTA_MAXIMA,
+  colorDe,
+  describir,
+  validar,
+} from '@/data/ruleta'
 
-// Panel de apuestas de la ruleta (JAN-09). Sale al sentarte en la mesa (zona 'roulette').
 const ruleta = useRuletaStore()
 const sesion = useSesionStore()
+const TIPUS_EXTERNS = ['color', 'paritat', 'meitat', 'dotzena', 'columna']
 
-// ── Sentarse y levantarse ──
-let levantarse = () => {}
+let aixecar = () => {}
 onMounted(() => {
-  levantarse = sentarse()
+  aixecar = sentarse((missatge) => {
+    error.value = missatge
+  })
 })
 onUnmounted(() => {
-  levantarse()
-  eventBus.emit('teclat:bloquejar', false) // por si te vas con el cursor en el importe
+  aixecar()
+  eventBus.emit('teclat:bloquejar', false)
 })
 
-// ── Cuenta atrás ──
-// `ahora` se actualiza 4 veces por segundo; los segundos salen de fiFase - ahora.
-const ahora = ref(Date.now())
-const reloj = setInterval(() => (ahora.value = Date.now()), 250)
-onUnmounted(() => clearInterval(reloj))
+const ara = ref(Date.now())
+const rellotge = setInterval(() => {
+  ara.value = Date.now()
+}, 250)
+onUnmounted(() => clearInterval(rellotge))
 
-const segundos = computed(() => {
-  const fin = ruleta.estado?.fiFase ?? 0
-  return Math.max(0, Math.ceil((fin - ahora.value) / 1000))
+const segons = computed(() => {
+  const fi = ruleta.estado?.fiFase ?? 0
+  return Math.max(0, Math.ceil((fi - ara.value) / 1000))
 })
 
-const TEXTO_FASE = {
+const TEXT_FASE = {
   apostes: 'Apostes obertes',
   girant: 'La ruleta gira…',
   resultat: 'Resultat',
 }
 
-// ── La apuesta que estoy preparando ──
-const seleccion = ref(null) // { tipus, valor }
-const cantidad = ref(10)
-const enviando = ref(false)
+const seleccio = ref(null)
+const quantitat = ref(10)
+const enviant = ref(false)
 const error = ref('')
 
-function elegir(tipus, valor) {
-  seleccion.value = { tipus, valor }
+watch(() => ruleta.estado, (estat) => {
+  if (estat) error.value = ''
+})
+
+function triar(tipus, valor) {
+  seleccio.value = { tipus, valor }
   error.value = ''
 }
 
-function esElegida(tipus, valor) {
-  return seleccion.value?.tipus === tipus && seleccion.value?.valor === valor
+function esTriada(tipus, valor) {
+  return seleccio.value?.tipus === tipus && seleccio.value?.valor === valor
 }
 
-const errorApuesta = computed(() => {
-  if (!seleccion.value) return 'Tria a què vols apostar.'
-  return validar({ ...seleccion.value, quantitat: cantidad.value }, sesion.saldo)
+const errorAposta = computed(() => {
+  if (!seleccio.value) return 'Tria a què vols apostar.'
+  return validar({ ...seleccio.value, quantitat: quantitat.value }, sesion.saldo)
 })
 
 async function enviar() {
-  if (enviando.value || errorApuesta.value || !ruleta.puedoApostar) return
-  enviando.value = true
+  if (enviant.value || errorAposta.value || !ruleta.puedoApostar) return
+
+  enviant.value = true
   error.value = ''
-  const resultado = await apostar({ ...seleccion.value, quantitat: cantidad.value })
-  enviando.value = false
-  if (!resultado.ok) error.value = resultado.error
+  try {
+    const resposta = await apostar({ ...seleccio.value, quantitat: quantitat.value })
+    if (!resposta.ok) error.value = resposta.error
+  } finally {
+    enviant.value = false
+  }
 }
 
-// Mientras escribes el importe, Phaser no debe moverte (igual que en el chat, JAN-07).
-const bloquearTeclado = (si) => eventBus.emit('teclat:bloquejar', si)
-
-// ── Lo que se ve de la ronda ──
-const apuestasMesa = computed(() => ruleta.estado?.apostes ?? [])
-const miTotal = computed(() => ruleta.totalDe(sesion.id))
-const resultado = computed(() => (ruleta.fase === 'resultat' ? ruleta.estado.resultat : null))
-const mio = computed(() =>
+const bloquejarTeclat = (si) => eventBus.emit('teclat:bloquejar', si)
+const apostesTaula = computed(() => ruleta.estado?.apostes ?? [])
+const totalMeu = computed(() => ruleta.totalDe(sesion.usuarioId))
+const resultat = computed(() => (ruleta.fase === 'resultat' ? ruleta.estado.resultat : null))
+const resultatMeu = computed(() =>
   ruleta.miResultado?.ronda === ruleta.estado?.ronda ? ruleta.miResultado : null,
 )
+
+function posicioNumero(numero) {
+  if (numero === 0) return { gridColumn: 1, gridRow: '1 / 4' }
+  return {
+    gridColumn: Math.ceil(numero / 3) + 1,
+    gridRow: 3 - ((numero - 1) % 3),
+  }
+}
 </script>
 
 <template>
   <section class="ruleta" aria-labelledby="titol-ruleta">
     <header class="ruleta__cap">
       <h2 id="titol-ruleta" class="ruleta__titol">
-        <span aria-hidden="true">🎡</span> Ruleta
-        <span v-if="ruleta.estado" class="ruleta__ronda">ronda {{ ruleta.estado.ronda }}</span>
+        <span class="ruleta__nom">Ruleta</span>
+        <span v-if="ruleta.estado" class="ruleta__ronda">Ronda {{ ruleta.estado.ronda }}</span>
       </h2>
-      <!-- aria-live solo en el cambio de fase: la cuenta atrás no se lee cada segundo -->
       <p v-if="ruleta.fase" class="ruleta__fase" :class="`ruleta__fase--${ruleta.fase}`">
-        <span aria-live="polite">{{ TEXTO_FASE[ruleta.fase] }}</span>
-        <span v-if="ruleta.fase === 'apostes'" class="ruleta__segons">{{ segundos }} s</span>
+        <span aria-live="polite">{{ TEXT_FASE[ruleta.fase] }}</span>
+        <span
+          v-if="ruleta.fase === 'apostes'"
+          class="ruleta__segons"
+          :class="{ 'ruleta__segons--poc': segons <= 5 }"
+        >{{ segons }} s</span>
       </p>
     </header>
 
-    <p v-if="!ruleta.estado" class="buit">Seient a la taula…</p>
+    <p v-if="!ruleta.estado" class="buit">Apropa't a una de les taules per jugar.</p>
 
     <template v-else>
-      <!-- Resultado de la ronda -->
-      <div v-if="resultado" class="resultat" role="status">
-        <p class="resultat__numero" :class="`num--${resultado.color}`">
-          {{ resultado.numero }}
-          <span class="resultat__color">{{ resultado.color }}</span>
-        </p>
-        <p v-if="mio && mio.premio > 0" class="resultat__meu resultat__meu--guany">
-          Has guanyat {{ mio.premio.toLocaleString('ca') }} fitxes!
-        </p>
-        <p v-else-if="mio" class="resultat__meu resultat__meu--perdua">
-          Has perdut {{ mio.apostado.toLocaleString('ca') }} fitxes.
-        </p>
-        <p class="resultat__saldo">Saldo: {{ sesion.saldo.toLocaleString('ca') }} 🪙</p>
+      <div class="marcador">
+        <span class="roda" :class="{ 'roda--gira': ruleta.fase === 'girant' }" aria-hidden="true"></span>
+        <div v-if="resultat" class="resultat" role="status">
+          <p class="resultat__numero">
+            <span class="casella" :class="`num--${resultat.color}`">{{ resultat.numero }}</span>
+            <span class="resultat__color">{{ resultat.color }}</span>
+          </p>
+          <p class="resultat__saldo">Saldo: {{ sesion.saldo.toLocaleString('ca') }} 🪙</p>
+          <p v-if="resultatMeu && resultatMeu.premio > 0" class="resultat__meu resultat__meu--guany">
+            Has guanyat {{ resultatMeu.premio.toLocaleString('ca') }} fitxes!
+          </p>
+          <p v-else-if="resultatMeu" class="resultat__meu resultat__meu--perdua">
+            Has perdut {{ resultatMeu.apostado.toLocaleString('ca') }} fitxes.
+          </p>
+        </div>
+        <p v-else-if="ruleta.fase === 'girant'" class="marcador__text">No va més!</p>
+        <p v-else class="marcador__text">Fes la teva aposta</p>
       </div>
 
-      <!-- Formulario de apuesta: se bloquea entero fuera de la fase de apuestas -->
       <form class="aposta" @submit.prevent="enviar">
-        <fieldset :disabled="!ruleta.puedoApostar || enviando" class="aposta__camps">
+        <fieldset :disabled="!ruleta.puedoApostar || enviant" class="aposta__camps">
           <legend class="sr-only">La teva aposta</legend>
-
-          <div class="aposta__grup" role="group" aria-label="Color i parell o senar">
-            <button
-              type="button"
-              class="opcio opcio--vermell"
-              :aria-pressed="esElegida('color', 'vermell')"
-              @click="elegir('color', 'vermell')"
-            >
-              Vermell
-            </button>
-            <button
-              type="button"
-              class="opcio opcio--negre"
-              :aria-pressed="esElegida('color', 'negre')"
-              @click="elegir('color', 'negre')"
-            >
-              Negre
-            </button>
-            <button
-              type="button"
-              class="opcio"
-              :aria-pressed="esElegida('paritat', 'parell')"
-              @click="elegir('paritat', 'parell')"
-            >
-              Parell
-            </button>
-            <button
-              type="button"
-              class="opcio"
-              :aria-pressed="esElegida('paritat', 'senar')"
-              @click="elegir('paritat', 'senar')"
-            >
-              Senar
-            </button>
-          </div>
-
           <div class="numeros" role="group" aria-label="Número">
             <button
-              v-for="n in NUMEROS"
-              :key="n"
+              v-for="numero in NUMEROS"
+              :key="numero"
               type="button"
               class="numero"
-              :class="`num--${colorDe(n)}`"
-              :aria-pressed="esElegida('numero', n)"
-              :aria-label="`Número ${n}`"
-              @click="elegir('numero', n)"
+              :class="`num--${colorDe(numero)}`"
+              :style="posicioNumero(numero)"
+              :aria-pressed="esTriada('numero', numero)"
+              :aria-label="`Número ${numero}`"
+              @click="triar('numero', numero)"
             >
-              {{ n }}
+              {{ numero }}
             </button>
           </div>
 
-          <div class="aposta__import">
-            <span class="aposta__etiqueta">Fitxes:</span>
+          <div class="apostes-externes">
+            <div
+              v-for="tipus in TIPUS_EXTERNS"
+              :key="tipus"
+              class="aposta__grup"
+              :class="`aposta__grup--${tipus}`"
+              role="group"
+              :aria-label="TIPOS[tipus].nombre"
+            >
+              <button
+                v-for="opcio in OPCIONS_APOSTA[tipus]"
+                :key="opcio.valor"
+                type="button"
+                class="opcio"
+                :class="{
+                  'opcio--vermell': tipus === 'color' && opcio.valor === 'vermell',
+                  'opcio--negre': tipus === 'color' && opcio.valor === 'negre',
+                }"
+                :aria-pressed="esTriada(tipus, opcio.valor)"
+                @click="triar(tipus, opcio.valor)"
+              >
+                {{ opcio.etiqueta }}
+              </button>
+            </div>
+          </div>
+
+          <div class="aposta__import" role="group" aria-label="Fitxes">
             <button
-              v-for="importe in IMPORTES"
-              :key="importe"
+              v-for="fitxaValor in IMPORTES"
+              :key="fitxaValor"
               type="button"
               class="fitxa"
-              :aria-pressed="cantidad === importe"
-              @click="cantidad = importe"
+              :aria-pressed="quantitat === fitxaValor"
+              @click="quantitat = fitxaValor"
             >
-              {{ importe }}
+              {{ fitxaValor }}
             </button>
             <label class="sr-only" for="ruleta-import">Fitxes a apostar</label>
             <input
               id="ruleta-import"
-              v-model.number="cantidad"
+              v-model.number="quantitat"
               class="aposta__input"
               type="number"
               min="1"
               :max="APUESTA_MAXIMA"
-              @focus="bloquearTeclado(true)"
-              @blur="bloquearTeclado(false)"
+              @focus="bloquejarTeclat(true)"
+              @blur="bloquejarTeclat(false)"
               @keydown.esc="$event.target.blur()"
-            />
+            >
           </div>
 
-          <button type="submit" class="aposta__enviar" :disabled="!!errorApuesta">
-            {{
-              seleccion
-                ? `Aposta ${cantidad} a ${describir(seleccion).toLowerCase()}`
-                : 'Tria una aposta'
-            }}
-          </button>
+          <BaseButton type="submit" class="aposta__enviar" :disabled="!!errorAposta">
+            {{ seleccio ? `Aposta ${quantitat} a ${describir(seleccio).toLowerCase()}` : 'Tria una aposta' }}
+          </BaseButton>
         </fieldset>
         <p v-if="error" class="aposta__error" role="alert">{{ error }}</p>
-        <p v-else-if="ruleta.puedoApostar && seleccion && errorApuesta" class="aposta__avis">
-          {{ errorApuesta }}
+        <p v-else-if="ruleta.puedoApostar && seleccio && errorAposta" class="aposta__avis">
+          {{ errorAposta }}
         </p>
       </form>
 
-      <!-- Apuestas de la mesa (las mías y las de los demás) -->
       <h3 class="subtitol">
         Apostes de la taula
-        <span v-if="miTotal" class="subtitol__meu">· tu: {{ miTotal }} 🪙</span>
+        <span v-if="totalMeu" class="subtitol__meu">· tu: {{ totalMeu }} 🪙</span>
       </h3>
-      <ul v-if="apuestasMesa.length" class="apostes">
+      <ul v-if="apostesTaula.length" class="apostes">
         <li
-          v-for="(a, i) in apuestasMesa"
-          :key="i"
+          v-for="(aposta, index) in apostesTaula"
+          :key="index"
           class="aposta-fila"
-          :class="{ 'aposta-fila--meva': a.jugadorId === sesion.id }"
+          :class="{ 'aposta-fila--meva': aposta.jugadorId === sesion.usuarioId }"
         >
-          <span class="aposta-fila__nom" :style="{ color: a.color }">{{ a.nombre }}</span>
-          <span>{{ describir(a) }}</span>
-          <span class="aposta-fila__import">{{ a.quantitat }} 🪙</span>
+          <span class="aposta-fila__nom" :style="{ color: aposta.color }">{{ aposta.nombre }}</span>
+          <span>{{ describir(aposta) }}</span>
+          <span class="aposta-fila__import">{{ aposta.quantitat }} 🪙</span>
         </li>
       </ul>
       <p v-else class="buit">Ningú no ha apostat encara.</p>
@@ -232,38 +246,64 @@ const mio = computed(() =>
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 2px solid var(--color-gold);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 4px 4px,
+    radial-gradient(ellipse at 50% 0%, var(--color-felt-light), var(--color-felt) 55%, var(--color-felt-dark));
+  border: 2px solid var(--color-gold-dark);
   border-radius: var(--radius-md);
+  box-shadow:
+    0 0 0 5px #4a2412,
+    0 0 0 6px var(--color-gold-dark),
+    inset 0 0 40px rgba(0, 0, 0, 0.45),
+    0 14px 34px rgba(0, 0, 0, 0.6);
+}
+
+.ruleta__cap,
+.ruleta__titol,
+.ruleta__fase,
+.marcador,
+.resultat__numero {
+  display: flex;
+  align-items: center;
 }
 
 .ruleta__cap {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
 .ruleta__titol {
+  gap: var(--space-2);
   margin: 0;
-  font-size: var(--font-size-md);
 }
 
-.ruleta__ronda {
+.ruleta__nom {
+  font-family: var(--font-pixel);
+  font-size: var(--font-size-md);
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
+}
+
+.ruleta__ronda,
+.resultat__saldo,
+.buit {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  font-weight: 400;
 }
 
 .ruleta__fase {
-  display: flex;
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-1) var(--space-3);
-  border-radius: 999px;
-  background: var(--color-surface-raised);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--color-border-gold);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
   font-weight: 700;
 }
 
@@ -276,15 +316,60 @@ const mio = computed(() =>
 }
 
 .ruleta__segons {
+  min-width: 2.6em;
+  padding: 0 var(--space-2);
+  background: var(--gradient-gold);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-on-gold);
   font-family: var(--font-pixel);
-  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.ruleta__segons--poc {
+  background: var(--color-red);
+  color: var(--color-text);
+}
+
+.marcador {
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-2) var(--space-3);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(246, 220, 139, 0.2);
+  border-radius: var(--radius-sm);
+}
+
+.marcador__text {
+  margin: 0;
+  color: var(--color-gold-light);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.roda {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--color-gold-light) 0 12%, #2a1408 13% 30%, var(--color-gold-dark) 31% 34%, transparent 35%),
+    conic-gradient(var(--color-felt-light) 0 9.73deg, transparent 9.73deg),
+    repeating-conic-gradient(var(--color-red) 0 9.73deg, #111 9.73deg 19.46deg);
+  box-shadow: 0 0 0 3px #4a2412, 0 0 0 4px var(--color-gold-dark), 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+.roda--gira {
+  animation: girar 1.1s linear infinite;
 }
 
 .resultat {
-  padding: var(--space-3);
-  background: var(--color-bg);
-  border-radius: var(--radius-sm);
-  text-align: center;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
 }
 
 .resultat p {
@@ -292,163 +377,247 @@ const mio = computed(() =>
 }
 
 .resultat__numero {
-  display: inline-flex;
-  align-items: baseline;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-sm);
+}
+
+.casella {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #f4efe2;
+  border-radius: 50%;
+  box-shadow: 0 0 14px rgba(246, 220, 139, 0.55);
+  color: #fff;
   font-family: var(--font-pixel);
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-md);
+  animation: cartell 0.35s ease-out;
 }
 
 .resultat__color {
-  font-family: var(--font-body);
-  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  font-weight: 700;
+  text-transform: capitalize;
 }
 
 .resultat__meu {
-  margin-top: var(--space-2) !important;
+  flex-basis: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   font-weight: 700;
+  text-align: center;
+  animation: cartell 0.35s ease-out;
 }
 
 .resultat__meu--guany {
-  color: #4ade80;
+  background: var(--gradient-gold);
+  color: var(--color-text-on-gold);
 }
 
 .resultat__meu--perdua {
+  background: rgba(69, 16, 26, 0.85);
+  border: 1px solid var(--color-red-light);
   color: var(--color-red-light);
-}
-
-.resultat__saldo {
-  color: var(--color-text-muted);
 }
 
 .aposta__camps {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
 }
 
 .aposta__camps:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
-.aposta__grup {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
+.aposta__camps:disabled button {
+  cursor: not-allowed;
 }
 
 .numeros {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr));
-  gap: var(--space-1);
-}
-
-.opcio,
-.numero,
-.fitxa {
-  padding: var(--space-2) 0;
-  border: 2px solid transparent;
+  grid-template-columns: 1.3fr repeat(12, 1fr);
+  grid-template-rows: repeat(3, 28px);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(246, 220, 139, 0.45);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
+}
+
+.numero,
+.opcio {
+  border: 1px solid rgba(246, 220, 139, 0.35);
+  border-radius: 3px;
+  color: #fff;
   font-family: var(--font-body);
-  font-weight: 700;
+  font-weight: 800;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
   cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.fitxa {
-  padding: var(--space-1) var(--space-2);
+.numero {
+  padding: 0;
+  font-size: 0.72rem;
 }
 
-/* Elegida: borde dorado (no solo color, también el grosor) */
-.opcio[aria-pressed='true'],
-.numero[aria-pressed='true'],
-.fitxa[aria-pressed='true'] {
-  border-color: var(--color-gold-light);
-  box-shadow: 0 0 0 2px var(--color-gold);
+.numero.num--verd {
+  border-radius: 14px 3px 3px 14px;
 }
 
-.num--vermell,
+.num--vermell {
+  background: var(--color-red);
+}
+
+.num--negre {
+  background: #141414;
+}
+
+.num--verd {
+  background: var(--color-felt-light);
+}
+
+/* Apostes de fora del tapet, en files:
+   vermell i negre / parell, senar, 1-18 i 19-36 / dotzenes / columnes */
+.apostes-externes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px var(--space-2);
+}
+
+/* cada grup té tantes columnes com opcions (abans eren 3 sempre i no hi cabia el text) */
+.aposta__grup {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.aposta__grup--color,
+.aposta__grup--dotzena,
+.aposta__grup--columna {
+  grid-column: 1 / -1;
+}
+
+.opcio {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: var(--space-2) 2px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
 .opcio--vermell {
   background: var(--color-red);
 }
 
-.num--negre,
 .opcio--negre {
-  background: #111;
+  background: #141414;
 }
 
-.num--verd {
-  background: var(--color-felt);
+.numero[aria-pressed='true'],
+.opcio[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--color-gold-light), 0 0 12px rgba(246, 220, 139, 0.8);
 }
 
 .aposta__import {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
+  gap: var(--space-1);
 }
 
-.aposta__etiqueta {
-  color: var(--color-text-muted);
+.fitxa {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 0.72rem;
+  color: var(--color-text-on-gold);
+  background:
+    radial-gradient(circle, var(--color-gold-light) 0 46%, var(--color-gold-dark) 47% 52%, transparent 53%),
+    repeating-conic-gradient(#f4efe2 0 15deg, #1d5c3d 15deg 45deg);
+  box-shadow: 0 0 0 2px #0b2a1c, 0 3px 6px rgba(0, 0, 0, 0.55);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.fitxa[aria-pressed='true'] {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 2px var(--color-gold-light), 0 0 16px rgba(246, 220, 139, 0.7);
 }
 
 .aposta__input {
-  width: 5rem;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-bg);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
-  font: inherit;
+  width: 64px;
+  margin-left: var(--space-2);
+  text-align: center;
+  font-weight: 700;
 }
 
 .aposta__enviar {
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-gold);
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-on-gold);
-  font-family: var(--font-body);
-  font-weight: 700;
-  cursor: pointer;
+  width: 100%;
 }
 
-.aposta__enviar:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+.aposta__error,
+.aposta__avis {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  text-align: center;
 }
 
 .aposta__error {
-  margin: var(--space-2) 0 0;
   color: var(--color-red-light);
 }
 
 .aposta__avis {
-  margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }
 
 .subtitol {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
-  font-size: var(--font-size-sm);
+  color: rgba(246, 220, 139, 0.75);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.subtitol::before,
+.subtitol::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(246, 220, 139, 0.5), transparent);
 }
 
 .subtitol__meu {
   color: var(--color-gold-light);
+  letter-spacing: 0.04em;
 }
 
 .apostes {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  max-height: 160px;
+  max-height: 120px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -461,34 +630,58 @@ const mio = computed(() =>
   grid-template-columns: 1fr auto auto;
   gap: var(--space-3);
   padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-raised);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(246, 220, 139, 0.15);
   border-radius: var(--radius-sm);
 }
 
 .aposta-fila--meva {
-  outline: 1px solid var(--color-gold);
+  border-color: var(--color-gold);
+  box-shadow: inset 3px 0 0 var(--color-gold);
 }
 
 .aposta-fila__nom {
+  overflow: hidden;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .aposta-fila__import {
   color: var(--color-gold-light);
+  font-weight: 700;
 }
 
 .buit {
   margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+  text-align: center;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+@keyframes girar {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes cartell {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-height: 820px) {
+  .ruleta { gap: var(--space-2); }
+  .marcador { min-height: 60px; }
+  .roda { width: 40px; height: 40px; }
+  .numeros { grid-template-rows: repeat(3, 24px); }
+  .apostes { max-height: 64px; }
+}
+
+@media (max-width: 520px) {
+  .numeros { grid-template-rows: repeat(3, 22px); }
+  .opcio { font-size: 0.65rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roda--gira,
+  .casella,
+  .resultat__meu { animation: none; }
 }
 </style>

@@ -31,9 +31,10 @@ A la v0.3.0, a producció:
 - **Videotrucada:** en entrar a la zona d'una taula, la trucada comença sola amb els qui hi són (fins a 6), amb el panell de vídeo i els botons de micro i càmera.
 - **Xat:** general (tot el casino) i de taula (només la teva zona).
 - **Escurabutxaques:** t'hi acostes, prems E i tires. El resultat el decideix el servidor i el saldo es desa al teu compte.
-- **Desplegament:** HTTPS, servidor TURN propi i desplegament automàtic des de `main`.
+- **Ruleta i blackjack:** la ruleta per rondes compartides a cada taula i el blackjack contra el crupier. Tot ho decideix el servidor.
+- **Desplegament:** HTTPS, servidor TURN propi (la videotrucada el fa servir quan la connexió directa no és possible) i desplegament automàtic des de `main`.
 
-Encara no hi és: la ruleta multijugador, la trucada per proximitat al bar, fer servir el TURN a la trucada (de moment, només STUN), el resum i el rànquing, els sons i la reconnexió.
+Encara no hi és: la trucada per proximitat al bar, el resum i el rànquing, els sons i la reconnexió.
 
 ## Visió
 
@@ -177,6 +178,7 @@ Si una versió necessita una variable nova al `.env`, s'ha de posar al servidor 
 | [shared/protocol-v1.md](shared/protocol-v1.md) | Els esdeveniments de Socket.IO: jugadors, moviment, zones, xat i escurabutxaques |
 | [doc/protocol-webrtc.md](doc/protocol-webrtc.md) | La senyalització de la videotrucada |
 | [doc/bus-esdeveniments.md](doc/bus-esdeveniments.md) | Com es comuniquen Vue i Phaser |
+| [client/public/assets/sprites/personatges/CREDITS.md](client/public/assets/sprites/personatges/CREDITS.md) | Crèdits i llicències dels personatges (art LPC) |
 | [doc/model-er.md](doc/model-er.md) | El model de la base de dades |
 | [doc/desplegament.md](doc/desplegament.md) | El servidor, l'HTTPS, el tallafocs, el TURN i com es desplega |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Com treballem: branques (GitFlow), commits, pull requests i revisors |

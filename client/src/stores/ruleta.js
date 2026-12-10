@@ -4,17 +4,19 @@ import { useSesionStore } from '@/stores/sesion'
 import { useVisitaStore } from '@/stores/visita'
 import { eventBus } from '@/services/eventBus'
 
-// Store de la ruleta (JAN-09): el estado de la ronda de MI mesa, tal como lo manda el servidor.
-// El servidor manda el estado ENTERO cada vez que cambia (no trocitos): así quien se sienta
+// Store de la ruleta (JAN-09): el estado de la ronda de MI mesa.
+// Lo rellena services/ruleta.js con lo que manda el servidor (MIG-09), ya traducido:
+// el estado llega ENTERO cada vez que cambia (no trocitos), así quien se sienta
 // a mitad de ronda lo recibe igual que los demás, y no hay que juntar piezas.
 //
 // estado = {
-//   ronda: 12,
+//   ronda: 12,                      // id de la partida en la BD
 //   fase: 'apostes' | 'girant' | 'resultat',
 //   fiFase: 1733750000000,          // cuándo acaba la fase (ms, como Date.now())
-//   apostes: [{ jugadorId, nombre, color, tipus, valor, quantitat }],
-//   resultat: null | { numero: 17, color: 'negre' },   // llega ya en 'girant' (Phaser lo necesita)
+//   apostes: [{ jugadorId, nombre, color, tipus, valor, quantitat }],  // jugadorId = id de la cuenta
+//   resultat: null | { numero: 17, color: 'negre' },   // llega en 'resultat'
 //   premis: { [jugadorId]: fichas }                      // en 'resultat'; 0 = ha perdido
+//   saldoResultat: number                                // saldo confirmado por el servidor
 // }
 export const useRuletaStore = defineStore('ruleta', () => {
   // ── Estado ──
@@ -35,7 +37,7 @@ export const useRuletaStore = defineStore('ruleta', () => {
 
   // ── Acciones ──
 
-  // Llega un estado nuevo (del servidor o de la simulación).
+  // Llega un estado nuevo (de services/ruleta.js).
   function establecer(nuevo) {
     const anterior = estado.value
     estado.value = nuevo
@@ -49,23 +51,26 @@ export const useRuletaStore = defineStore('ruleta', () => {
   }
 
   // Lo que pasa cuando sale el número: mi premio y los avisos.
-  function cobrar({ ronda, resultat, premis = {}, apostes = [] }) {
+  function cobrar({ ronda, resultat, premis = {}, apostes = [], saldoResultat }) {
     const sesion = useSesionStore()
-    const apostado = totalDe(sesion.id)
-    const premio = premis[sesion.id] ?? 0
+    // Las apuestas van por cuenta (usuarioId), no por socket: así las reconoce el servidor.
+    const apostado = totalDe(sesion.usuarioId)
+    const premio = premis[sesion.usuarioId] ?? 0
 
     if (apostado > 0) {
       miResultado.value = { ronda, ...resultat, apostado, premio }
       useVisitaStore().partidaJugada('ruleta') // cuenta para el resumen (JAN-10)
       // Lo apostado ya se restó al apostar: ahora se suma lo que te devuelven.
-      if (premio > 0) sesion.actualitzarSaldo(sesion.saldo + premio)
+      if (Number.isFinite(saldoResultat)) sesion.actualitzarSaldo(saldoResultat)
+      else if (premio > 0) sesion.actualitzarSaldo(sesion.saldo + premio)
     } else {
       miResultado.value = null
     }
 
     // Avisos de premio gordo (JAN-11) de toda la mesa: el composable decide si es «gordo».
+    // (las claves de un objeto siempre son texto: por eso el String)
     for (const [jugadorId, fichas] of Object.entries(premis)) {
-      const nombre = apostes.find((a) => a.jugadorId === jugadorId)?.nombre
+      const nombre = apostes.find((a) => String(a.jugadorId) === jugadorId)?.nombre
       if (fichas > 0 && nombre) eventBus.emit('premi:gran', { nombre, fichas })
     }
   }
