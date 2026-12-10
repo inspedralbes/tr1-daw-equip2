@@ -185,9 +185,9 @@ Els estats disponibles són:
 - `lobby`: el jugador es troba al vestíbul.
 - `casino`: el jugador es troba dins del casino.
 
-Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`) i la zona corresponent.
+Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`, el punt `playerSpawn` del mapa) i la zona corresponent.
 
-El servidor també comprova que la zona de recepció no hagi arribat a la seva capacitat màxima.
+Si la recepció ja és plena, el jugador no es queda fora: apareix al passadís de sobre la recepció (el punt `spawnPassadis` de la capa `spawn` del mapa), que no és cap zona. El client col·loca el jugador a les `x` i `y` que rep. Només es rebutja l'entrada (`La recepció està plena.`) si el mapa no té aquest punt.
 
 **Resposta del servidor (ACK):**
 

@@ -123,6 +123,16 @@ async function tirar() {
     }
 }
 // Enviem la zona actual del jugador a Phaser.
+// Posem el jugador on diu el servidor. Normalment és el punt d'aparició del mapa,
+// però si la recepció és plena el servidor el fa aparèixer al passadís.
+function enviarPosicioInicial() {
+    const jugador = jugadores.buscar(sesion.id);
+
+    if (jugador && Number.isFinite(jugador.x) && Number.isFinite(jugador.y)) {
+        eventBus.emit('jugador:corregir-posicio', { x: jugador.x, y: jugador.y });
+    }
+}
+
 function enviarZona() {
     const jugador = jugadores.buscar(sesion.id);
     const zona = jugador?.zona ?? null;
@@ -189,6 +199,7 @@ onMounted(() => {
 
   eventBus.on('preparat', actualitzarPerfil);
   eventBus.on('preparat', enviarJugadors);
+  eventBus.on('preparat', enviarPosicioInicial);
   eventBus.on('slot:obrir', obrirMaquina);
   eventBus.on('jugador-mogut-local', actualizarPosicion);
   eventBus.on('preparat', enviarZona);
@@ -221,6 +232,7 @@ onUnmounted(() => {
     // Deixem d'escoltar l'esdeveniment preparat
     eventBus.off('preparat', actualitzarPerfil);
     eventBus.off('preparat', enviarJugadors);
+    eventBus.off('preparat', enviarPosicioInicial);
     eventBus.off('slot:obrir', obrirMaquina);
     eventBus.off('jugador-mogut-local', actualizarPosicion);
     eventBus.off('preparat', enviarZona);
