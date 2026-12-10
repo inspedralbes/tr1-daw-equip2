@@ -8,6 +8,7 @@ import { URL_SERVIDOR } from './config'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useChatStore } from '@/stores/chat'
 import { useConexionStore } from '@/stores/conexion'
+import { useVisitaStore } from '@/stores/visita'
 import { eventBus } from './eventBus.js'
 
 // autoConnect: false → no se conecta al cargar la página, solo cuando el jugador entra.
@@ -132,11 +133,16 @@ export function enviarMensaje(canal, texto) {
 }
 
 // Enviem la tirada al servidor i esperem el resultat (RIC-07).
-export function tirarEscurabutxaques(maquina, aposta) {
-    return emitirConRespuesta(EVENTOS.TIRAR_ESCURABUTXAQUES, {
+export async function tirarEscurabutxaques(maquina, aposta) {
+    const respuesta = await emitirConRespuesta(EVENTOS.TIRAR_ESCURABUTXAQUES, {
         maquina,
         aposta
     })
+
+    // Cuenta para el resumen de la visita (JAN-10).
+    if (respuesta?.ok) useVisitaStore().partidaJugada('escurabutxaques')
+
+    return respuesta
 }
 
 let ultimaPosicion = null
