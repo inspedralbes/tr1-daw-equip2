@@ -101,9 +101,13 @@ export class CasinoScene extends Phaser.Scene {
     this.physics.add.collider(this.jugador, this.obstacles)
 
     this.maquines = []
+    this.puntCaja = null
     map.getObjectLayer('interactives')?.objects.forEach((obj) => {
-      if (this.obtenirPropietats(obj).tipus === 'slot') {
+      const tipus = this.obtenirPropietats(obj).tipus
+      if (tipus === 'slot') {
         this.maquines.push({ nom: obj.name, x: obj.x, y: obj.y })
+      } else if (tipus === 'caixa' && obj.name === 'caixa') {
+        this.puntCaja = { x: obj.x, y: obj.y }
       }
     })
 
@@ -249,12 +253,30 @@ export class CasinoScene extends Phaser.Scene {
       )
       if (distancia > 48) continue
 
+      this.textInteraccio.setText('Prem E')
       this.textInteraccio.setPosition(maquina.x, maquina.y - 30)
       this.textInteraccio.setVisible(true)
       if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
         eventBus.emit('slot:obrir', maquina.nom)
       }
-      break
+      return
+    }
+
+    if (!this.puntCaja) return
+
+    const distanciaCaja = Phaser.Math.Distance.Between(
+      this.jugador.x,
+      this.jugador.y,
+      this.puntCaja.x,
+      this.puntCaja.y,
+    )
+    if (distanciaCaja <= 48) {
+      this.textInteraccio.setText('Prem E · Recàrrega')
+      this.textInteraccio.setPosition(this.puntCaja.x, this.puntCaja.y - 30)
+      this.textInteraccio.setVisible(true)
+      if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
+        eventBus.emit('caja:obrir')
+      }
     }
   }
 

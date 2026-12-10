@@ -11,6 +11,7 @@ La versió 1 del protocol gestiona:
 - Les notificacions de connexió i desconnexió.
 - La gestió de l'estat dels jugadors (lobby i casino).
 - La validació i sincronització dels moviments.
+- La recàrrega diària de fitxes des de la caixa (MIG-11).
 - La difusió periòdica de les posicions dels jugadors.
 - Les respostes de confirmació del servidor (*acknowledgements*).
 
@@ -661,6 +662,22 @@ Errors (en català): `Has d'estar dins del casino.`, `Has d'estar a prop d'una t
 **BD:** cada ronda és una fila de `partides` (`joc = 'ruleta'`, amb `mesa_id`, `estat`, `tanca_apostes_el` i `resolta_el`) i cada aposta, una fila d'`apostes`. Les columnes noves són a `docker/mysql/init/03-mig09-ruleta.sql`. Els scripts d'inici només s'executen amb el volum buit: en una BD que ja existeix (producció) cal executar aquell `ALTER TABLE` a mà.
 
 **Client:** `client/src/services/ruleta.js` tradueix aquests esdeveniments al format del panell (`stores/ruleta.js`, en català: `vermell`, `parell`…), i `client/src/components/casino/PanelRuleta.vue` és el panell, que surt a `CasinoView` quan ets a la zona.
+
+### 3.13. Recàrrega diària a la caixa (MIG-11)
+
+**Direcció:** Client → Servidor (amb resposta ACK).
+
+| Esdeveniment | Payload | Resposta correcta |
+|---|---|---|
+| `reclamarRecargaCaja` | `{}` | `{ "ok": true, "fichas": 200, "saldo": 225 }` |
+
+El servidor identifica el compte només amb `socket.data.usuari.id` i comprova la posició guardada al servidor: el jugador ha d'estar al casino i a un màxim de 48 píxels del punt `caixa` del mapa. El payload no admet identificador, saldo, import ni coordenades.
+
+La recàrrega suma 200 fitxes si el saldo actual és inferior a 50 i han passat almenys 24 hores des de `usuaris.ultima_recarrega`. En cas contrari, l'ACK retorna `{ "ok": false, "codigo": "...", "error": "..." }`. Tant el saldo com la data es llegeixen i actualitzen a MySQL dins d'una transacció amb bloqueig de fila.
+
+Errors: `Petició de recàrrega no vàlida.`, `No s’ha pogut identificar el teu compte.`, `Has d’estar dins del casino.`, `Has d’estar a prop de la caixa.`, `Només pots reclamar-la si tens menys de 50 fitxes.` i `La recàrrega només està disponible cada 24 hores.`
+
+**Client:** Phaser mostra `Prem E · Recàrrega` a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
 
 ## 4. Flux de connexió i registre
 
