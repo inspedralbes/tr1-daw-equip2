@@ -11,7 +11,7 @@ import { peticion } from './api'
 import { useSesionStore } from '@/stores/sesion'
 import { useVisitaStore } from '@/stores/visita'
 
-export const SIMULAR = true // ⚠️ PROVISIONAL: a false cuando llegue JOR-08
+export const SIMULAR = false
 
 export const TOP = 10
 

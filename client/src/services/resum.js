@@ -11,7 +11,7 @@
 import { peticion } from './api'
 import { useVisitaStore } from '@/stores/visita'
 
-export const SIMULAR = true // ⚠️ PROVISIONAL: a false cuando llegue JOR-08
+export const SIMULAR = false 
 
 // Devuelve { minutos, companeros, partidas, balance } o null si no hay ninguna visita.
 // Nunca lanza: si el servidor falla, devuelve lo que sabe el cliente.
