@@ -22,6 +22,19 @@ const routes = [
     // pantallaCompleta: el joc ocupa tota la finestra (App.vue treu els marges)
     meta: { title: 'Casino', requiereSesion: true, pantallaCompleta: true },
   },
+  // Perfil y ránking (JAN-12). El perfil necesita cuenta; el ránking es público.
+  {
+    path: '/perfil',
+    name: 'perfil',
+    component: () => import('@/views/PerfilView.vue'),
+    meta: { title: 'El meu perfil', requiereCuenta: true },
+  },
+  {
+    path: '/ranquing',
+    name: 'ranquing',
+    component: () => import('@/views/RanquingView.vue'),
+    meta: { title: 'Rànquing' },
+  },
   {
     path: '/resum',
     name: 'resum',
@@ -51,6 +64,7 @@ router.beforeEach(async (to) => {
   const sesion = useSesionStore()
   await sesion.restaurarSesion()
   if (to.meta.requiereSesion && !sesion.haEntrado) return { name: 'entrada' }
+  if (to.meta.requiereCuenta && !sesion.autenticado) return { name: 'entrada' }
   if (to.name === 'entrada' && sesion.haEntrado) return { name: 'lobby' }
 })
 
