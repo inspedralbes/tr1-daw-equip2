@@ -25,10 +25,10 @@ Nouvingut (N)                 Servidor                    Present (P)
 
 | Esdeveniment | Payload | Què fa |
 |---|---|---|
-| `webrtc:join` | `{ sala: string (1-50), nom: string (1-20) }` | Entra a la sala de vídeo. Si ja era en una altra, en surt. Resposta: `webrtc:peers` o `webrtc:error` |
+| `webrtc:join` | `{ sala: string (1-50), nom: string (1-20) }` | Entra a la sala de vídeo. El nom ha de coincidir amb el del compte autenticat. Si ja era en una altra, en surt. Resposta: `webrtc:peers` o `webrtc:error` |
 | `webrtc:leave` | — | Surt de la sala. Els altres reben `webrtc:peer-left` |
-| `webrtc:offer` | `{ to: socketId, sdp: { type, sdp } }` | Oferta per a un membre de la sala |
-| `webrtc:answer` | `{ to: socketId, sdp: { type, sdp } }` | Resposta a una oferta |
+| `webrtc:offer` | `{ to: socketId, sdp: { type: "offer", sdp: string } }` | Oferta per a un membre de la sala |
+| `webrtc:answer` | `{ to: socketId, sdp: { type: "answer", sdp: string } }` | Resposta a una oferta |
 | `webrtc:ice` | `{ to: socketId, candidate: { candidate, sdpMid, sdpMLineIndex, usernameFragment } }` | Candidat ICE |
 
 ## Servidor → client
@@ -40,13 +40,15 @@ Nouvingut (N)                 Servidor                    Present (P)
 | `webrtc:offer` | `{ from, nom, sdp }` | Oferta reenviada. Porta el `nom` de qui truca |
 | `webrtc:answer` | `{ from, sdp }` | Resposta reenviada |
 | `webrtc:ice` | `{ from, candidate }` | Candidat reenviat |
-| `webrtc:error` | `{ codi }` | `DADES_INVALIDES` (sala o nom buits o massa llargs) · `SALA_PLENA` (ja hi ha 6 persones) |
+| `webrtc:error` | `{ codi }` | `DADES_INVALIDES` (payload, sala, nom o senyal no vàlids) · `SALA_PLENA` (ja hi ha 6 persones) |
 
 ## Regles del servidor
 
 - Un senyal només es reenvia si **qui l'envia i qui el rep són a la mateixa sala**. Si no, s'ignora en silenci.
 - Qui no ha fet `webrtc:join` no pot enviar senyals.
+- El nom del peer s'obté del compte autenticat; el nom enviat pel client ha de coincidir.
 - `from` el posa el servidor (és el `socket.id` real), mai el client: no es pot suplantar ningú.
+- El destinatari ha de ser un identificador de socket de com a màxim 128 caràcters. L'SDP té un màxim de 128 KiB i el candidat ICE de 4 KiB; els camps opcionals del candidat també tenen límits de tipus i longitud.
 - Si es desconnecta, el servidor avisa la sala amb `webrtc:peer-left`.
 
 ## Sense càmera ni micro

@@ -24,8 +24,66 @@ const EVENTS = {
 
 // Una taula té com a màxim 6 persones (la trucada és en malla).
 const MAX_PER_SALA = 6;
+const MAX_LONGITUD_SDP = 128 * 1024;
+const MAX_LONGITUD_CANDIDAT = 4096;
 
 const nomDeSala = (sala) => `video:${sala}`;
+
+function esObjecte(valor) {
+  return valor !== null && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+function validarUnio(payload, nomAutenticat) {
+  if (!esObjecte(payload)) return null;
+
+  const sala = typeof payload.sala === 'string' ? payload.sala.trim() : '';
+  const nom = typeof payload.nom === 'string' ? payload.nom.trim() : '';
+
+  if (
+    !sala ||
+    sala.length > 50 ||
+    /[\u0000-\u001f\u007f]/.test(sala) ||
+    !nom ||
+    nom.length > 20 ||
+    nom !== nomAutenticat
+  ) {
+    return null;
+  }
+
+  return { sala, nom: nomAutenticat };
+}
+
+function validarSenyal(payload, tipus) {
+  if (!esObjecte(payload) ||
+      typeof payload.to !== 'string' ||
+      payload.to.length === 0 ||
+      payload.to.length > 128) {
+    return false;
+  }
+
+  if (tipus === 'offer' || tipus === 'answer') {
+    return esObjecte(payload.sdp) &&
+      payload.sdp.type === tipus &&
+      typeof payload.sdp.sdp === 'string' &&
+      payload.sdp.sdp.trim().length > 0 &&
+      Buffer.byteLength(payload.sdp.sdp, 'utf8') <= MAX_LONGITUD_SDP;
+  }
+
+  if (tipus !== 'ice' || !esObjecte(payload.candidate)) return false;
+
+  const candidate = payload.candidate;
+  return typeof candidate.candidate === 'string' &&
+    Buffer.byteLength(candidate.candidate, 'utf8') <= MAX_LONGITUD_CANDIDAT &&
+    (candidate.sdpMid == null ||
+      (typeof candidate.sdpMid === 'string' && candidate.sdpMid.length <= 256)) &&
+    (candidate.sdpMLineIndex == null ||
+      (Number.isInteger(candidate.sdpMLineIndex) &&
+        candidate.sdpMLineIndex >= 0 &&
+        candidate.sdpMLineIndex <= 1024)) &&
+    (candidate.usernameFragment == null ||
+      (typeof candidate.usernameFragment === 'string' &&
+        candidate.usernameFragment.length <= 256));
+}
 
 function registrarSenyalitzacio(io, socket) {
   // Treu el socket de la seva sala de vídeo i avisa la resta.
@@ -56,10 +114,15 @@ function sortirDeLaSala() {
   }
 }
   // Reenvia un senyal a un altre usuari només si tots dos són a la mateixa sala.
-  function reenviar(esdeveniment, payload, dadesExtra) {
+  function reenviar(esdeveniment, payload, dadesExtra, tipus) {
     const sala = socket.data.videoSala;
-    const to = payload && payload.to;
-    if (!sala || typeof to !== 'string') return;
+    if (!sala) return;
+    if (!validarSenyal(payload, tipus)) {
+      socket.emit(EVENTS.ERROR, { codi: 'DADES_INVALIDES' });
+      return;
+    }
+
+    const to = payload.to;
 
     const membres = io.sockets.adapter.rooms.get(nomDeSala(sala));
     if (!membres || !membres.has(to)) return;
@@ -68,12 +131,12 @@ function sortirDeLaSala() {
   }
 
   socket.on(EVENTS.JOIN, (payload) => {
-    const sala = typeof payload?.sala === 'string' ? payload.sala.trim() : '';
-    const nom = typeof payload?.nom === 'string' ? payload.nom.trim() : '';
-    if (!sala || sala.length > 50 || !nom || nom.length > 20) {
+    const unio = validarUnio(payload, socket.data.usuari?.nom);
+    if (!unio) {
       socket.emit(EVENTS.ERROR, { codi: 'DADES_INVALIDES' });
       return;
     }
+    const { sala, nom } = unio;
     // Comprovem que el jugador estigui a la zona de la taula.
     if (sala === 'roulette' || sala === 'blackjack') {
       const jugador = jugadores.get(socket.id);
@@ -121,9 +184,26 @@ function sortirDeLaSala() {
   // 'disconnecting' (no 'disconnect'): el socket encara pot emetre a la sala.
   socket.on('disconnecting', sortirDeLaSala);
 
-  socket.on(EVENTS.OFFER, (p) => reenviar(EVENTS.OFFER, p, { nom: socket.data.nom, sdp: p?.sdp }));
-  socket.on(EVENTS.ANSWER, (p) => reenviar(EVENTS.ANSWER, p, { sdp: p?.sdp }));
-  socket.on(EVENTS.ICE, (p) => reenviar(EVENTS.ICE, p, { candidate: p?.candidate }));
+  socket.on(EVENTS.OFFER, (p) => reenviar(
+    EVENTS.OFFER,
+    p,
+    { nom: socket.data.nom, sdp: p?.sdp },
+    'offer'
+  ));
+  socket.on(EVENTS.ANSWER, (p) => reenviar(
+    EVENTS.ANSWER,
+    p,
+    { sdp: p?.sdp },
+    'answer'
+  ));
+  socket.on(EVENTS.ICE, (p) => reenviar(
+    EVENTS.ICE,
+    p,
+    { candidate: p?.candidate },
+    'ice'
+  ));
 }
 
 module.exports = registrarSenyalitzacio;
+module.exports.validarSenyal = validarSenyal;
+module.exports.validarUnio = validarUnio;

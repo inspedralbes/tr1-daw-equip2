@@ -240,8 +240,8 @@ Payload:
 ```
 
 - `x` i `y`: coordenades del jugador.
-- `direccio`: avall, amunt, esquerra o dreta.
-- `movent`: indica si el jugador està caminant.
+- `direccio`: un dels valors `avall`, `amunt`, `esquerra` o `dreta`.
+- `movent`: un booleà que indica si el jugador està caminant.
 
 El client envia l'última posició com a màxim cada 100 ms.
 Quan el jugador s'atura, també envia `movent: false`.
@@ -250,6 +250,7 @@ El servidor valida el moviment abans d'actualitzar la posició:
 
 - El jugador ha d'estar dins del casino.
 - Les coordenades han de ser vàlides dins del mapa.
+- `direccio` i `movent` han de tenir els tipus i valors permesos.
 - La velocitat màxima permesa és de 160 píxels per segon, amb un marge addicional de 40 píxels.
 
 **Resposta del servidor (ACK):**

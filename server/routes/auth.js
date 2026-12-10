@@ -14,8 +14,14 @@ const {
   crearToken,
   requereixSessio
 } = require('../config/auth');
+const { crearLimitadorAutenticacio } = require('../middleware/rateLimitAuth');
 
 const router = express.Router();
+const limitarRegistre = crearLimitadorAutenticacio({ maxPerIp: 20 });
+const limitarLogin = crearLimitadorAutenticacio({
+  maxPerIp: 30,
+  maxPerCompte: 5
+});
 
 // Fitxes amb què comença cada compte nou.
 const SALDO_INICIAL = 1000;
@@ -43,7 +49,7 @@ function dadesValides(cos) {
     cos.contrasenya.length <= CONTRASENYA_MAXIMA;
 }
 
-router.post('/auth/registre', async (req, res) => {
+router.post('/auth/registre', limitarRegistre, async (req, res) => {
   if (!dadesValides(req.body)) {
     return respondreError(res, 400, 'DADES_INVALIDES', 'Dades no vàlides.');
   }
@@ -68,7 +74,7 @@ router.post('/auth/registre', async (req, res) => {
   }
 });
 
-router.post('/auth/login', async (req, res) => {
+router.post('/auth/login', limitarLogin, async (req, res) => {
   if (!dadesValides(req.body)) {
     return respondreError(res, 401, 'CREDENCIALS_INCORRECTES', 'El nom o la contrasenya no són correctes.');
   }
@@ -85,6 +91,7 @@ router.post('/auth/login', async (req, res) => {
     return respondreError(res, 401, 'CREDENCIALS_INCORRECTES', 'El nom o la contrasenya no són correctes.');
   }
 
+  limitarLogin.reiniciarCompte(req.body.nom);
   const usuari = await usuaris.cercarPerId(credencials.id);
   res.json({ token: crearToken(usuari), usuari: dadesPubliques(usuari) });
 });
