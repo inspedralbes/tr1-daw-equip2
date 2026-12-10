@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
@@ -13,6 +13,7 @@ import PanelChat from '@/components/casino/PanelChat.vue'
 import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
 import { useSesionStore } from '@/stores/sesion'
+import { useVisitaStore } from '@/stores/visita'
 import { useJugadoresStore } from '@/stores/jugadores'
 import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 
@@ -28,6 +29,19 @@ const sesion = useSesionStore()
 const jugadores = useJugadoresStore()
 const enRuleta = computed(() => jugadores.buscar(sesion.id)?.zona === 'roulette')
 
+// Resumen de la visita (JAN-10): se apunta desde que entras hasta que sales.
+const visita = useVisitaStore()
+onMounted(() => visita.iniciar(sesion.saldo))
+
+// Cada persona que aparece en tu llamada cuenta como «has parlat amb».
+watch(
+  remots,
+  (lista) => {
+    for (const remoto of lista) visita.agregarCompanero(remoto.id, remoto.nom)
+  },
+  { deep: true },
+)
+
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
   errorSalida.value = ''
@@ -40,6 +54,7 @@ async function sortirCasino() {
       return
     }
 
+    visita.terminar(sesion.saldo)
     router.push({ name: 'resum' })
   } catch (error) {
     errorSalida.value = 'No s\'ha pogut contactar amb el servidor.'
