@@ -31,9 +31,10 @@ A la v0.3.0, a producció:
 - **Videotrucada:** en entrar a la zona d'una taula, la trucada comença sola amb els qui hi són (fins a 6), amb el panell de vídeo i els botons de micro i càmera.
 - **Xat:** general (tot el casino) i de taula (només la teva zona).
 - **Escurabutxaques:** t'hi acostes, prems E i tires. El resultat el decideix el servidor i el saldo es desa al teu compte.
-- **Desplegament:** HTTPS, servidor TURN propi i desplegament automàtic des de `main`.
+- **Ruleta i blackjack:** la ruleta per rondes compartides a cada taula i el blackjack contra el crupier. Tot ho decideix el servidor.
+- **Desplegament:** HTTPS, servidor TURN propi (la videotrucada el fa servir quan la connexió directa no és possible) i desplegament automàtic des de `main`.
 
-Encara no hi és: la ruleta multijugador, la trucada per proximitat al bar, fer servir el TURN a la trucada (de moment, només STUN), el resum i el rànquing, els sons i la reconnexió.
+Encara no hi és: la trucada per proximitat al bar, el resum i el rànquing, els sons i la reconnexió.
 
 ## Visió
 

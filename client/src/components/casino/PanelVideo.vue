@@ -12,7 +12,23 @@ const jugadores = useJugadoresStore()
 const props = defineProps({
   local: { type: Object, default: null },
   remots: { type: Array, default: () => [] },
+  estatIce: { type: String, default: '' }, // JOR-05: 'carregant', 'turn', 'nomesStun' o 'senseTurn'
 })
+
+// Només avisem quan la trucada va sense TURN: entre xarxes diferents
+// (l'institut, les dades del mòbil...) potser no es podrà connectar.
+const AVISOS_ICE = {
+  nomesStun: 'Sense servidor TURN: amb altres xarxes potser no connecta.',
+  senseTurn: 'El TURN no respon: amb altres xarxes potser no connecta.',
+}
+const avisIce = computed(() => AVISOS_ICE[props.estatIce] ?? '')
+
+// Quan ja està connectada, diem per on va el vídeo (Directa o TURN, JOR-05).
+// Així es veu a les proves entre xarxes diferents si fa servir el TURN.
+// (useSalaVideo buida tipusConnexio quan la connexió no està connectada)
+function textEstat(remot) {
+  return remot.tipusConnexio || remot.estat
+}
 
 const tieneMicro = computed(() => {
   return props.local && props.local.getAudioTracks().length > 0
@@ -39,8 +55,10 @@ const emit = defineEmits(['sortir'])
 
 <template>
   <!-- Tira compacta: va a sobre del joc, a dalt, i no tapa el jugador (que va al mig) -->
-  <section class="panel-video" aria-labelledby="titol-video">
+  <!-- Sense TURN: l'avís curt va a la nostra càmera i el text sencer al title -->
+  <section class="panel-video" aria-labelledby="titol-video" :title="avisIce || null">
     <h2 id="titol-video" class="sr-only">Videotrucada</h2>
+    <p v-if="avisIce" class="sr-only" role="status">{{ avisIce }}</p>
 
     <div class="graella-video">
       <VideoTile
@@ -48,6 +66,7 @@ const emit = defineEmits(['sortir'])
         :nom="sesion.nombre + ' (tu)'"
         :foto="sesion.foto"
         :camara-activa="llamada.camaraActiva"
+        :estat="avisIce ? 'sense TURN' : ''"
         local
       />
 
@@ -56,7 +75,7 @@ const emit = defineEmits(['sortir'])
         :key="remot.id"
         :stream="remot.stream"
         :nom="remot.nom"
-        :estat="remot.estat"
+        :estat="textEstat(remot)"
         :foto="jugadores.buscar(remot.id)?.foto"
         :camara-activa="jugadores.buscar(remot.id)?.camaraActiva ?? false"
       />

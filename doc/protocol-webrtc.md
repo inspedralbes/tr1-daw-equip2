@@ -64,9 +64,17 @@ Amb una sola webcam a Windows, la segona finestra no la podrà obrir. Per provar
 "C:\Program Files\Google\Chrome\Application\chrome.exe" --use-fake-device-for-media-stream --use-fake-ui-for-media-stream --user-data-dir=%TEMP%\chrome-prova http://localhost:5173/prova-video
 ```
 
+## JOR-05 — TURN amb credencials temporals
+
+Quan dos navegadors no es poden connectar directament (el tallafocs de l'institut, les dades del mòbil...), el vídeo passa pel nostre servidor TURN.
+
+- Cada cop que entres a una trucada, `useVideoZona` crida `obtenirIceServers` (`client/src/services/turn.js`), que demana `GET /api/turn-credentials` amb el token de la sessió (vegeu `shared/protocol-v1.md`, apartat 9). Les credencials duren 24 hores.
+- `useSalaVideo(socket, { carregarIceServers })` les fa servir per a totes les connexions de la trucada. Si la petició falla, la trucada continua només amb STUN.
+- `estatIce`: `carregant`, `turn`, `nomesStun` (el servidor no té `TURN_SECRET`, com en local) o `senseTurn` (no s'han pogut demanar). En els dos últims casos, la nostra càmera del panell diu «sense TURN» i el `title` del panell ho explica.
+- Cada 3 segons es mira per on va cada connexió (`getStats`): la càmera de l'altre diu **Directa** o **TURN**. Serveix per comprovar, a les proves entre xarxes diferents, que el TURN funciona.
+
 ## Pendent (històries següents)
 
-- **JOR-05:** `iceServers` amb TURN i credencials temporals (`useSalaVideo(socket, { iceServers })` ja els accepta).
 - **MIG-02:** moure els noms d'aquests esdeveniments a `shared/eventos.js`.
 - Reconnexió si cau el socket (JOR-10): ara, si el servidor es reinicia, cal tornar a entrar.
 
