@@ -18,7 +18,7 @@ const ICE_PER_DEFECTE = [{ urls: 'stun:stun.l.google.com:19302' }]
 
 const MISSATGES_ERROR = {
   SALA_PLENA: 'La sala és plena (màxim 6 persones).',
-  DADES_INVALIDES: 'El nom o la sala no són vàlids.',
+  DADES_INVALIDES: 'Les dades de la trucada no són vàlides.',
   ZONA_INVALIDA: 'No ets a la zona de la taula.',
 }
 

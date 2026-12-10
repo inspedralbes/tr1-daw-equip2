@@ -21,6 +21,8 @@ Diu si el servidor funciona (MIG-01). El fa servir el *healthcheck* de producci�
 - Les contrasenyes es desen xifrades amb **bcrypt** (cost 10). Mai es guarden ni s'envien en clar, i el *hash* tampoc surt mai del servidor.
 - En registrar-se o iniciar sessió es rep un **token JWT** que caduca en **24 hores**. Està signat amb `JWT_SECRET`, del `.env`, i només porta l'id i el nom de l'usuari.
 - El client envia el token a les rutes que el necessiten (`Authorization: Bearer <token>`) i en connectar-se al Socket.IO (`io(url, { auth: { token } })`).
+- El registre admet fins a 20 peticions per IP cada 15 minuts. El login admet fins a 30 peticions per IP i 5 per compte cada 15 minuts; un login correcte reinicia el comptador del compte. Les peticions limitades responen 429 `RATE_LIMITED` amb `Retry-After`. Els comptadors són locals al procés del servidor.
+- Les respostes HTTP i el transport de Socket.IO inclouen `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` i `X-Permitted-Cross-Domain-Policies`. CORS continua limitat al `CLIENT_ORIGIN` configurat.
 
 ### `POST /api/auth/registre`
 
@@ -46,6 +48,7 @@ Crea un compte amb **1000 fitxes**.
 |---|---|---|
 | 400 | `DADES_INVALIDES` | El nom o la contrasenya no compleixen les regles, o el JSON està mal format |
 | 409 | `USUARI_EXISTENT` | El nom ja està registrat |
+| 429 | `RATE_LIMITED` | S'ha superat el límit de peticions d'autenticació |
 
 ### `POST /api/auth/login`
 
@@ -58,6 +61,7 @@ Crea un compte amb **1000 fitxes**.
 | Estat | `codigo` | Quan |
 |---|---|---|
 | 401 | `CREDENCIALS_INCORRECTES` | El nom no existeix o la contrasenya és incorrecta |
+| 429 | `RATE_LIMITED` | S'ha superat el límit de peticions d'autenticació |
 
 Si el nom no existeix, la resposta és **la mateixa i triga el mateix** que si la contrasenya és incorrecta: així no es pot esbrinar quins noms estan registrats.
 
@@ -150,6 +154,12 @@ Si el jugador no té fotografia, es mostra el text «Sense vídeo».
 | 500 | `ERROR` | Error del servidor, per exemple si la BD no respon. El detall queda al registre del servidor, no s'envia al client |
 
 ## Com provar-ho
+
+Les proves unitàries del backend no necessiten el servidor ni la base de dades:
+
+```bash
+npm test
+```
 
 Amb `docker compose up` en marxa:
 

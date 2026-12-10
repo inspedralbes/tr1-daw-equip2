@@ -11,6 +11,7 @@ const MENSAJES = {
   USUARI_EXISTENT: 'Aquest nom ja està registrat. Tria-ne un altre o inicia sessió.',
   CREDENCIALS_INCORRECTES: 'El nom o la contrasenya no són correctes.',
   DADES_INVALIDES: 'Revisa les dades: el nom ha de tenir 2-20 caràcters i la contrasenya, 8 o més.',
+  RATE_LIMITED: 'Has fet massa peticions. Espera uns minuts abans de tornar-ho a provar.',
   SENSE_CONNEXIO: "No s'ha pogut connectar amb el servidor.",
 }
 
