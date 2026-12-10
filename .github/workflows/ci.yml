@@ -79,6 +79,16 @@ jobs:
           docker compose -f docker-compose.prod.yml --env-file .env.prod.example up -d --wait --wait-timeout 180
           curl -fsS http://127.0.0.1:3000/api/health
           curl -fsS -o /dev/null http://127.0.0.1:8080/
+      # HUG-08: la copia de seguretat de la bd s'ha de poder fer i restaurar.
+      # es posa un usuari, es fa la copia i es carrega en un mysql a part: l'usuari hi ha de ser
+      - name: Copia de la BD i prova de restaurar-la
+        run: |
+          cp .env.prod.example .env
+          docker compose -f docker-compose.prod.yml exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE" -e "INSERT INTO usuaris (nom, contrasenya_hash, saldo) VALUES (\"ci\", \"x\", 1000)"'
+          export CASINOPLAZA_DIR="$PWD" CARPETA_COPIES="$RUNNER_TEMP/copies"
+          bash deploy/copia-bd.sh
+          bash deploy/restaurar-bd.sh --prova "$CARPETA_COPIES"/bd-*.sql.gz | tee "$RUNNER_TEMP/prova.txt"
+          grep -Eq '^ +usuaris +1$' "$RUNNER_TEMP/prova.txt"
       - name: Logs dels contenidors (si ha fallat)
         if: failure()
         run: |
