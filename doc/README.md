@@ -10,7 +10,7 @@
 | Protocol de comunicació (Socket.IO i senyalització WebRTC) | `protocol.md`. En Miguel ha creat `shared/protocol-v1.md`, encara buit | Pendent: Miguel (MIG-02) i Jordi (JOR-01) |
 | Flux d'usuari, esbossos de les pantalles i mapa | `ux.md` | Pendent: Jose Andres i Ricardo (kick-off, KO-01) |
 | Com es crea l'entorn de desenvolupament | [README · Desenvolupament en local](../README.md#desenvolupament-en-local-docker) | Fet |
-| Com es desplega l'aplicació a producció | [desplegament.md](desplegament.md) | Fet: l'aplicació és a producció amb HTTPS, el TURN i el desplegament automàtic des de `main`. Falta la còpia de seguretat de la BD (HUG-08) i les capçaleres de seguretat (HUG-09) |
+| Com es desplega l'aplicació a producció | [desplegament.md](desplegament.md) | Fet: l'aplicació és a producció amb HTTPS, el TURN i el desplegament automàtic des de `main`. També les còpies de seguretat de la BD (HUG-08) i les capçaleres de seguretat (HUG-09) |
 | Forma de treballar: GitFlow, commits, pull requests i revisions | [CONTRIBUTING.md](../CONTRIBUTING.md) | Fet |
 | Endpoints de l'API del backend: rutes, JSON de petició i de resposta, codis d'estat | [api.md](api.md) | En curs: `/api/health` i el login (MIG-07) fets. Les rutes noves s'hi afegeixen a mesura que es fan |
 | Aplicació Android | — | No n'hi ha |

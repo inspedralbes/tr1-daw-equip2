@@ -3,3 +3,6 @@
 
 # Els scripts de shell s'executen dins de contenidors Linux: sempre LF, també a Windows
 *.sh text eol=lf
+
+# El fitxer del cron va a /etc/cron.d del servidor: cron no accepta CRLF
+deploy/cron/* text eol=lf
