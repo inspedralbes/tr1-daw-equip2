@@ -103,6 +103,33 @@ async function ajustarSaldo(id, delta) {
   }
 }
 
+// Consulta l'estat de la recarrega sense modificar el saldo de l'usuari
+async function consultarRecargaDiaria(id) {
+  const [files] = await pool.execute(
+    `SELECT saldo, ultima_recarrega, UTC_TIMESTAMP() AS ara
+     FROM usuaris
+     WHERE id = ?`,
+    [id],
+  );
+
+  if (files.length === 0) throw new UsuariNoTrobat(id);
+
+  const usuari = files[0];
+  const ara = new Date(usuari.ara).getTime();
+  const interval24Hores = 24 * 60 * 60 * 1000;
+
+  const tempsRestant = usuari.ultima_recarrega
+    ? Math.max(0, new Date(usuari.ultima_recarrega).getTime() + interval24Hores - ara)
+    : 0;
+  // Comprovem les dues condicions de MIG-11: el saldo i les 24 hores
+  return {
+    saldo: usuari.saldo,
+    disponible: usuari.saldo < SALDO_MAXIM_RECARGA && tempsRestant === 0,
+    tempsRestant,
+    fichas: FICHAS_RECARGA
+  };
+}
+
 // Concedeix la recàrrega només si el compte continua complint totes les condicions.
 async function reclamarRecargaDiaria(id) {
   if (!Number.isInteger(id) || id <= 0) {
@@ -196,7 +223,9 @@ module.exports = {
   cercarPerNom,
   cercarCredencials,
   ajustarSaldo,
+  consultarRecargaDiaria,
   reclamarRecargaDiaria,
+  FICHAS_RECARGA,
   FICHAS_RECARGA,
   actualitzarFoto
 };

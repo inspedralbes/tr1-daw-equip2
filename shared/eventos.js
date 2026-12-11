@@ -25,6 +25,8 @@ const EVENTOS = {
   TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
   // Recàrrega diària de fitxes a la caixa (MIG-11).
   RECLAMAR_RECARGA_CAJA: 'reclamarRecargaCaja',
+  // Consulta de l'estat de la recàrrega (RIC-10).
+  CONSULTAR_RECARGA_CAJA: 'consultarRecargaCaja',
 
   // Ruleta compartida por mesas (MIG-09).
   ENTRAR_MESA_RULETA: 'entrarMesaRuleta',
