@@ -184,6 +184,7 @@ Si una versió necessita una variable nova al `.env`, s'ha de posar al servidor 
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Com treballem: branques (GitFlow), commits, pull requests i revisors |
 | [doc/pla-execucio.md](doc/pla-execucio.md) | Pla d'execució: hores, qui fa què, calendari, kick-off, riscos, Definition of Done i rúbrica |
 | [doc/backlog.md](doc/backlog.md) | Product Backlog prioritzat per sprint |
+| [doc/ux.md](doc/ux.md) | Disseny del mapa i distribució de les zones |
 
 ## Entregables del kick-off
 
@@ -195,5 +196,5 @@ Si una versió necessita una variable nova al `.env`, s'ha de posar al servidor 
 | Senyalització WebRTC | [doc/protocol-webrtc.md](doc/protocol-webrtc.md) | Jordi |
 | Integració Vue ↔ Phaser | [doc/bus-esdeveniments.md](doc/bus-esdeveniments.md) | Ricardo |
 | Product Backlog prioritzat | [doc/backlog.md](doc/backlog.md) i Taiga | Hugo |
-| Esbós del mapa i de les zones | `doc/ux.md` (pendent) | Ricardo |
+| Esbós del mapa i de les zones | `doc/ux.md`  | Ricardo |
 | Flux d'usuari i esbossos de les pantalles | `doc/ux.md` (pendent) | Jose Andres |
