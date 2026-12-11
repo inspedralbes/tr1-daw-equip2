@@ -27,8 +27,16 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `premi:gran` | Vue → Vue | `{ nombre, fichas }` quan algú guanya un premi (escurabutxaques, ruleta). Si és de 500 fitxes o més, surt l'avís (JAN-11) |
 | `ruleta:estado` | Vue → Vue | El que envia el servidor a `estadoMesaRuleta` (MIG-09), tal qual. `socket.js` el passa a `services/ruleta.js`, que el tradueix per al store |
 | `ruleta:resultado` | Vue → Vue | El que envia el servidor a `resultadoRuleta`: el número i els premis de la ronda. També el tradueix `services/ruleta.js` |
-| `ruleta:estat` | Vue → Phaser | L'estat sencer de la ronda de ruleta (`{ ronda, fase, fiFase, apostes, resultat, premis }`) cada vegada que canvia, o `null` en aixecar-se de la taula (JAN-09). En `girant` encara no se sap el número: arriba a `resultat` quan la fase passa a `resultat` |
+| `ruleta:estat` | Vue → Phaser | Estat de la ronda i identificador de la taula. Phaser inicia l'animació quan la fase és `girant` i atura la ruleta al número que envia el servidor quan passa a `resultat`. Rep `null` quan el jugador surt de la taula (JAN-09 i RIC-09) |
 | `caja:obrir` | Phaser → Vue | En prémer E a prop de la caixa, Vue mostra el panell de recàrrega (MIG-11) |
+| `jugador:corregir-posicio` | Client → Phaser | `{ x, y }` amb la posició vàlida del jugador |
+| `zona:actual` | Vue → Phaser | Zona actual del jugador per actualitzar el ressaltat del mapa |
+| `zones:ocupacio` | Vue → Phaser | Diccionari amb l'ocupació de cada zona per actualitzar els rètols |
+| `zona:entrada` | Vue → Bus | Nom de la zona on entra el jugador |
+| `zona:sortida` | Vue → Bus | Nom de la zona d'on surt el jugador |
+| `slot:obrir` | Phaser → Vue | Nom de l'escurabutxaques amb què vol interactuar el jugador |
+| `controls:bloquear` / `controls:bloquejar` | Vue → Phaser | `true` per bloquejar els controls del jugador i `false` per tornar-los a activar |
+| `ruleta:resultatPersonal` | Vue → Phaser | Resultat personal de la ronda per mostrar l'efecte de victòria o derrota |
 
 ## Aplicació al casino
 
@@ -46,4 +54,4 @@ Quan sortim del casino eliminem els listeners amb `off()` per evitar que es qued
 
 Hem comprovat que podem sortir del casino i tornar a entrar amb un nom i un color diferents sense que apareguin errors.
 
-Més endavant podrem aprofitar aquest mateix bus per afegir altres esdeveniments, com el moviment dels jugadors o la comunicació amb les diferents zones del casino.
+Actualment també utilitzem aquest bus per sincronitzar el moviment dels jugadors, actualitzar l'ocupació de les zones, mostrar els indicadors de les videotrucades, obrir els panells de les escurabutxaques i de la caixa i sincronitzar les animacions de la ruleta amb els resultats del servidor.
