@@ -4,6 +4,7 @@ import Phaser from 'phaser'
 import { CasinoScene } from '../game/CasinoScene'
 import { useSesionStore } from '@/stores/sesion';
 import { useJugadoresStore } from '@/stores/jugadores';
+import { useRuletaStore } from '@/stores/ruleta';
 import { eventBus } from '../services/eventBus.js';
 import { actualizarPosicion, tirarEscurabutxaques  } from '../services/socket.js';
 
@@ -11,6 +12,7 @@ import { actualizarPosicion, tirarEscurabutxaques  } from '../services/socket.js
 const sesion = useSesionStore();
 
 const jugadores = useJugadoresStore();
+const ruleta = useRuletaStore();
 
 const gameContainer = ref(null)
 let game = null
@@ -156,6 +158,11 @@ function enviarEstatTrucada() {
     });
 }
 
+// Enviem l'estat actual de la ruleta a Phaser.
+function enviarEstatRuleta() {
+    eventBus.emit('ruleta:estat', ruleta.estado);
+}
+
 watch(() => jugadores.enCasino, () => {
     enviarJugadors();
 }, { deep: true });
@@ -205,7 +212,7 @@ onMounted(() => {
   eventBus.on('preparat', enviarZona);
   eventBus.on('preparat', enviarOcupacio);
   eventBus.on('preparat', enviarEstatTrucada);
-
+  eventBus.on('preparat', enviarEstatRuleta);
   game = new Phaser.Game({
     type: Phaser.AUTO,
     width: 800,
@@ -238,6 +245,7 @@ onUnmounted(() => {
     eventBus.off('preparat', enviarZona);
     eventBus.off('preparat', enviarOcupacio);
     eventBus.off('preparat', enviarEstatTrucada);
+    eventBus.off('preparat', enviarEstatRuleta);
 
 
     //Netegem els temporitzadors de la màquina

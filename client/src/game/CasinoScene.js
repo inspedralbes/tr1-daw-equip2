@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { eventBus } from '../services/eventBus.js'
 import { Multiplayer } from './Multiplayer.js'
+import { Ruleta } from './Ruleta.js'
 import {
   carregarPersonatges,
   crearAnimacionsPersonatges,
@@ -191,6 +192,8 @@ export class CasinoScene extends Phaser.Scene {
     eventBus.on('controls:bloquejar', this.rebreControls)
 
     this.multijugador = new Multiplayer(this)
+    this.ruleta = new Ruleta(this)
+    this.ruleta.carregar(map)
     this.textInteraccio = this.add.text(
       0,
       0,
