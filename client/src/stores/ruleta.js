@@ -59,6 +59,12 @@ export const useRuletaStore = defineStore('ruleta', () => {
 
     if (apostado > 0) {
       miResultado.value = { ronda, ...resultat, apostado, premio }
+      eventBus.emit('ruleta:resultatPersonal', {
+        mesaId: estado.value.mesaId,
+        ronda,
+        premio
+      })
+
       useVisitaStore().partidaJugada('ruleta') // cuenta para el resumen (JAN-10)
       // Lo apostado ya se restó al apostar: ahora se suma lo que te devuelven.
       if (Number.isFinite(saldoResultat)) sesion.actualitzarSaldo(saldoResultat)
