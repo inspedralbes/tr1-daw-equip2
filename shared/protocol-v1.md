@@ -679,6 +679,31 @@ Errors: `Petició de recàrrega no vàlida.`, `No s’ha pogut identificar el te
 
 **Client:** Phaser mostra `Prem E · Recàrrega` a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
 
+
+### 3.14. Consulta de l'estat de la recàrrega (RIC-10)
+
+**Direcció:** Client → Servidor (amb resposta ACK).
+
+| Esdeveniment | Payload | Resposta correcta |
+|---|---|---|
+| `consultarRecargaCaja` | `{}` | `{ "ok": true, "saldo": 25, "disponible": true, "tempsRestant": 0, "fichas": 200 }` |
+
+El servidor identifica el compte amb `socket.data.usuari.id` i comprova que el jugador és dins del casino i a prop de la caixa, amb les mateixes validacions que MIG-11.
+
+La consulta no modifica el saldo ni la data de l'última recàrrega.
+
+**Dades de la resposta:**
+
+- `saldo`: saldo actual de l'usuari.
+- `disponible`: indica si el saldo és inferior a 50 fitxes i han passat les 24 hores necessàries.
+- `tempsRestant`: mil·lisegons que falten perquè acabi el període d'espera. Si no hi ha espera, retorna 0.
+- `fichas`: quantitat de fitxes de la recàrrega (200).
+
+En cas d'error, l'ACK retorna `{ "ok": false, "error": "..." }`.
+
+**Client:** `PanelCaja.vue` consulta l'estat quan s'obre la caixa i després de reclamar la recàrrega. Mostra la disponibilitat o el temps restant en hores i minuts, i desactiva el botó quan la recàrrega no està disponible. Quan acaba el temps d'espera, torna a consultar el servidor. El temporitzador s'atura quan es tanca el panell.
+
+
 ## 4. Flux de connexió i registre
 
 1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.
