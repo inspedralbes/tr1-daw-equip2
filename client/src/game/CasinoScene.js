@@ -221,6 +221,7 @@ export class CasinoScene extends Phaser.Scene {
       if (netejat) return
       netejat = true
       this.multijugador.destroy()
+      this.ruleta.destroy()
       this.scale.off('resize', this.ajustarCamara)
       eventBus.off('joc:marge-dret', this.rebreMargeDret)
       eventBus.off('joc:marge-baix', this.rebreMargeBaix)
