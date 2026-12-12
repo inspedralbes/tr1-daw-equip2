@@ -33,7 +33,23 @@ export class CasinoScene extends Phaser.Scene {
     this.load.image('tiles_casino', '/assets/tilesets/casino_tiles.png')
     this.load.tilemapTiledJSON('mapa_casino', '/assets/maps/casino.json')
     carregarPersonatges(this)
-  }
+
+    // Carregar efectes de so
+    this.load.audio('entrada', 'assets/sounds/entrada.ogg');
+    this.load.audio('tragaperras', 'assets/sounds/tragaperras.ogg');
+    this.load.audio('ruleta', 'assets/sounds/ruleta.ogg');
+    this.load.audio('blackjack', 'assets/sounds/blackjack.ogg');
+    this.load.audio('barallar', 'assets/sounds/barallar.ogg');
+    this.load.audio('premi', 'assets/sounds/premi.ogg');
+    this.load.audio('trucada-inici', 'assets/sounds/trucada-inici.ogg');
+    this.load.audio('trucada-fi', 'assets/sounds/trucada-fi.ogg');
+    this.load.audio('empat', 'assets/sounds/empat.ogg');
+    this.load.audio('perdua', 'assets/sounds/perdua.ogg');
+    this.load.audio('fitxes', 'assets/sounds/fitxes.ogg');
+    this.load.audio('aposta', 'assets/sounds/aposta.ogg');
+    this.load.audio('passos', 'assets/sounds/passos.ogg');
+    
+    }
 
   create() {
     const map = this.make.tilemap({ key: 'mapa_casino' })
@@ -191,6 +207,12 @@ export class CasinoScene extends Phaser.Scene {
     eventBus.on('controls:bloquear', this.rebreControls)
     eventBus.on('controls:bloquejar', this.rebreControls)
 
+    // Reproduïm els efectes de so que arriben des de Vue
+    this.rebreSo = (so) => {
+        this.sound.play(so, { volume: 0.5 })
+    }
+    eventBus.on('so:reproduir', this.rebreSo)
+
     this.multijugador = new Multiplayer(this)
     this.ruleta = new Ruleta(this)
     this.ruleta.carregar(map)
@@ -214,6 +236,7 @@ export class CasinoScene extends Phaser.Scene {
     this.areaProximitat.setVisible(false)
     this.jugador.setDepth(2)
 
+    this.sound.play('entrada', { volume: 0.5 });
     eventBus.emit('preparat')
 
     let netejat = false
@@ -233,9 +256,12 @@ export class CasinoScene extends Phaser.Scene {
       eventBus.off('teclat:bloquejar', this.bloquejarTeclat)
       eventBus.off('controls:bloquear', this.rebreControls)
       eventBus.off('controls:bloquejar', this.rebreControls)
+      eventBus.off('so:reproduir', this.rebreSo)
     }
     this.events.once('shutdown', netejar)
     this.events.once('destroy', netejar)
+
+    this.ultimPas = 0
   }
 
   obtenirPropietats(obj) {
@@ -320,8 +346,17 @@ export class CasinoScene extends Phaser.Scene {
     this.icones.setVisible(icones.length > 0)
   }
 
-  update() {
+  update(time) {
     if (!this.jugador) return
+
+     // Reproduïm els passos quan el jugador es mou
+    if (this.jugador.body.deltaX() !== 0 ||
+        this.jugador.body.deltaY() !== 0) {
+        if (time - this.ultimPas >= 350) {
+            this.sound.play('passos', { volume: 0.15 })
+            this.ultimPas = time
+        }
+    }
 
     let vx = 0
     let vy = 0

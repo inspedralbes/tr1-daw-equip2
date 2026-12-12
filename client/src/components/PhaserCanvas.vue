@@ -17,6 +17,15 @@ const ruleta = useRuletaStore();
 const gameContainer = ref(null)
 let game = null
 
+const soSilenciat = ref(false);
+
+function silenciarSo() {
+    if (!game) return;
+
+    soSilenciat.value = !soSilenciat.value;
+    game.sound.mute = soSilenciat.value;
+}
+
 const maquinaActiva = ref(null);
 
 // Guardem els símbols dels tres rodets
@@ -86,6 +95,7 @@ async function tirar() {
     girant.value = true;
     premi.value = null;
     errorTirada.value = '';
+    game.sound.play('tragaperras', { volume: 0.5 });
     interval = setInterval(() => {
         for (let i = 0; i < rodets.value.length; i++) {
             rodets.value[i] = simbols[Math.floor(Math.random() * simbols.length)];
@@ -108,7 +118,18 @@ async function tirar() {
         rodets.value = resposta.rodets;
         premi.value = resposta.premi;
 
-        // Avís de premi gran (JAN-11): useAvisosCasino decideix si és prou gran.
+        // Aturem el so de la tirada
+        game?.sound.stopByKey('tragaperras');
+
+        // Reproduïm el so segons el resultat
+        if (premi.value > aposta.value) {
+            game?.sound.play('premi', { volume: 0.5 });
+        } else if (premi.value === aposta.value) {
+            game?.sound.play('empat', { volume: 0.5 });
+        } else {
+            game?.sound.play('perdua', { volume: 0.5 });
+        }
+                // Avís de premi gran (JAN-11): useAvisosCasino decideix si és prou gran.
         eventBus.emit('premi:gran', { nombre: sesion.nombre, fichas: resposta.premi });
 
         // Actualitzem el saldo del jugador
@@ -118,6 +139,7 @@ async function tirar() {
         errorTirada.value = 'No s’ha pogut confirmar la tirada. Comprova el saldo.';
 
     } finally {
+        game?.sound.stopByKey('tragaperras');
         clearInterval(interval);
 
         interval = null;
@@ -186,6 +208,17 @@ watch(() => jugadores.porZona, () => {
     enviarOcupacio();
 });
 
+// Reproduïm els sons d'inici i fi de trucada.
+watch(() => jugadores.buscar(sesion.id)?.enLlamada, (nova, antiga) => {
+    if (nova === true && antiga === false) {
+        eventBus.emit('so:reproduir', 'trucada-inici');
+    }
+
+    if (nova === false && antiga === true) {
+        eventBus.emit('so:reproduir', 'trucada-fi');
+    }
+});
+
 // Detectem els canvis de la videotrucada local.
 watch(
    () => {
@@ -215,6 +248,9 @@ onMounted(() => {
   eventBus.on('preparat', enviarEstatRuleta);
   game = new Phaser.Game({
     type: Phaser.AUTO,
+    audio: {
+        disableWebAudio: true
+    },
     width: 800,
     height: 600,
     parent: gameContainer.value,
@@ -260,6 +296,9 @@ onUnmounted(() => {
 
 <template>
   <div ref="gameContainer" class="joc"></div>
+  <button class="boto-so" @click="silenciarSo">
+    {{ soSilenciat ? ' Activar so' : ' Silenciar so' }}
+</button>
 
   <div v-if="maquinaActiva" class="modal-overlay">
     <div class="maquina" role="dialog" aria-modal="true" aria-labelledby="maquina-titol">
@@ -710,6 +749,19 @@ onUnmounted(() => {
     justify-content: space-between;
     padding: 2px 0;
     border-bottom: 1px dashed rgba(217, 178, 76, 0.2);
+}
+
+.boto-so {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    padding: 8px 12px;
+    background: #05110b;
+    color: #f6dc8b;
+    border: 1px solid #f6dc8b;
+    border-radius: 8px;
+    cursor: pointer;
 }
 
 @keyframes apareix {
