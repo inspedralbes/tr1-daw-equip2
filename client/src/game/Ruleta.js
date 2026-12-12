@@ -107,8 +107,8 @@ export class Ruleta {
         if (!taula || taula.girant) return;
 
         s.tweens.killTweensOf(taula.roda);
-
         taula.girant = true;
+        s.sound.play('ruleta', { volume: 0.5 });
 
         s.tweens.add({
             targets: taula.roda,
@@ -124,6 +124,10 @@ export class Ruleta {
         const taula = this.taules.get(nom);
 
         if (!taula) return;
+
+        if (taula.girant) {
+            this.scene.sound.stopByKey('ruleta');
+        }
 
         this.scene.tweens.killTweensOf(taula.roda);
         taula.girant = false;
@@ -191,6 +195,16 @@ export class Ruleta {
         if (!taula || taula.ultimaRonda === dades.ronda) return;
 
         taula.ultimaRonda = dades.ronda;
+
+        // Aturem el so de la ruleta
+        this.scene.sound.stopByKey('ruleta');
+
+        // Reproduïm el so segons el resultat
+        if (dades.premio > 0) {
+            this.scene.sound.play('premi', { volume: 0.5 });
+        } else {
+            this.scene.sound.play('perdua', { volume: 0.5 });
+        }
 
         const color = dades.premio > 0 ? 0xd4a537 : 0xd64a4a;
 

@@ -32,7 +32,7 @@ watch(() => sesion.manoBlackjack, (maRecuperada) => {
 const enJoc = computed(() => ma.value !== null && !ma.value.acabada)
 const visible = computed(() => enBlackjack.value || enJoc.value)
 
-async function fer(jugada) {
+async function fer(jugada, so) {
   if (esperant.value) return
   esperant.value = true
   error.value = ''
@@ -41,14 +41,28 @@ async function fer(jugada) {
   if (resultat.ok) {
     ma.value = resultat.ma
     sesion.manoBlackjack = resultat.ma
+    if (so) {
+      eventBus.emit('so:reproduir', so)
+    }
+    // Reproduïm el so segons el resultat de la mà
+    if (ma.value.acabada) {
+        if (ma.value.resultat === 'guanya' ||
+            ma.value.resultat === 'blackjack') {
+            eventBus.emit('so:reproduir', 'premi')
+        } else if (ma.value.resultat === 'empat') {
+            eventBus.emit('so:reproduir', 'empat')
+        } else {
+            eventBus.emit('so:reproduir', 'perdua')
+        }
+    }
   }
   else error.value = resultat.error
 }
 
-const comencar = () => fer(() => repartir(taula.value, aposta.value))
-const carta = () => fer(demanarCarta)
+const comencar = () => fer(() => repartir(taula.value, aposta.value), 'barallar')
+const carta = () => fer(demanarCarta, 'blackjack')
 const plantar = () => fer(plantarse)
-const doblarAposta = () => fer(doblar)
+const doblarAposta = () => fer(doblar, 'blackjack')
 
 // 'A♠ 10♥ 🂠' (🂠 = la carta del crupier que encara no es veu). Per al lector de pantalla.
 function textCartes(cartes) {
