@@ -69,6 +69,24 @@ if (MESAS_RULETA.length === 0) {
   throw new Error('No se han encontrado mesas de ruleta en el mapa.');
 }
 
+const objetoCaja = capaInteractius.objects.find(objeto => {
+  const propiedades = obtenerPropiedades(objeto);
+  return objeto.name === 'caixa' && propiedades.tipus === 'caixa';
+});
+
+if (!objetoCaja) {
+  throw new Error('No se ha encontrado el punto de la caja en el mapa.');
+}
+
+const PUNTO_CAJA = { x: objetoCaja.x, y: objetoCaja.y };
+const RADIO_CAJA = 48;
+
+function estaCercaCaja(x, y) {
+  return Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    Math.hypot(x - PUNTO_CAJA.x, y - PUNTO_CAJA.y) <= RADIO_CAJA;
+}
+
 // Devuelve la mesa más cercana si el jugador está dentro de su radio.
 function obtenerMesaRuleta(x, y) {
   let mesaCercana = null;
@@ -109,6 +127,17 @@ const SPAWN = {
   y: puntoSpawn.y
 };
 
+// Punto de reserva en el pasillo de encima de la recepción: si la recepción
+// está llena, el jugador aparece aquí en vez de quedarse fuera del casino.
+// Es opcional: si no está en el mapa, vale null.
+const puntoPasillo = capaSpawn.objects.find(
+  objeto => objeto.name === 'spawnPassadis'
+);
+
+const SPAWN_PASILLO = puntoPasillo
+  ? { x: puntoPasillo.x, y: puntoPasillo.y }
+  : null;
+
 const ANCHO_MAPA = mapa.width * mapa.tilewidth;
 const ALTO_MAPA = mapa.height * mapa.tileheight;
 
@@ -132,7 +161,11 @@ function posicionValida(x, y) {
 module.exports = {
   ZONAS,
   SPAWN,
+  SPAWN_PASILLO,
   MESAS_RULETA,
+  PUNTO_CAJA,
+  RADIO_CAJA,
+  estaCercaCaja,
   obtenerZona,
   obtenerMesaRuleta,
   posicionValida

@@ -11,6 +11,7 @@ La versió 1 del protocol gestiona:
 - Les notificacions de connexió i desconnexió.
 - La gestió de l'estat dels jugadors (lobby i casino).
 - La validació i sincronització dels moviments.
+- La recàrrega diària de fitxes des de la caixa (MIG-11).
 - La difusió periòdica de les posicions dels jugadors.
 - Les respostes de confirmació del servidor (*acknowledgements*).
 
@@ -38,6 +39,8 @@ Cada jugador registrat tindrà les dades següents:
 - `estado`: estat actual del jugador (`lobby` o `casino`).
 - `x` i `y`: coordenades actuals del jugador dins del casino.
 - `zona`: zona del casino on es troba el jugador.
+- `reconectando`: indica que el jugador ha perdut temporalment la connexió i conserva
+  l'estat durant el període de gràcia.
 
 Exemple:
 
@@ -74,6 +77,11 @@ Payload:
 }
 ```
 
+En una reconexió automàtica, el client envia `recuperar: true`. Si la pàgina s'ha
+recarregat, un registre normal del mateix compte també recupera l'estat pendent.
+El servidor només recupera el registre associat a la identitat validada del
+*handshake*; no accepta cap identificador de jugador del payload.
+
 El servidor valida les dades rebudes:
 
 - El nom és **el del compte** de la sessió (MIG-07): el `nombre` que envia el client no es fa servir, perquè ningú es pugui fer passar per un altre.
@@ -92,6 +100,26 @@ Registre correcte:
 }
 ```
 
+Recuperació correcta:
+
+```json
+{
+  "ok": true,
+  "recuperado": true,
+  "jugador": { "id": "socket456", "estado": "casino", "x": 400, "y": 250 },
+  "jugadores": [
+    { "id": "socket456", "estado": "casino", "x": 400, "y": 250 },
+    { "id": "socket789", "estado": "lobby", "x": null, "y": null }
+  ],
+  "manoBlackjack": null
+}
+```
+
+La llista completa de jugadors també es retorna al camp `jugadores` de l'ACK.
+`manoBlackjack` conté la mà activa del jugador o `null`. Si el client demana
+explícitament recuperar-la després de l'expiració, el servidor respon
+`codigo: "RECUPERACION_EXPIRADA"`; un registre normal comença una partida nova.
+
 Registre rebutjat:
 
 ```json
@@ -105,6 +133,7 @@ Errors possibles:
 
 - `Ja estàs registrat.`
 - `Dades de registre no vàlides.`
+- `RECUPERACION_EXPIRADA` (al camp `codigo`): la finestra de recuperació ha acabat.
 - `El nom ha de tenir entre 2 i 20 caràcters.`
 - `Aquest nom ja està en ús. Tria un altre.`
 - `Tria un avatar.`
@@ -114,7 +143,9 @@ Errors possibles:
 
 **Direcció:** Servidor → Client
 
-Envia al jugador que acaba de registrar-se la llista completa dels jugadors connectats, incloent-hi el mateix jugador.
+En un registre nou, envia al jugador la llista completa dels jugadors connectats,
+incloent-hi el mateix jugador. En una recuperació no s'emet aquest esdeveniment:
+la llista actualitzada s'inclou al camp `jugadores` de l'ACK de `registrarJugador`.
 
 Payload:
 
@@ -185,9 +216,9 @@ Els estats disponibles són:
 - `lobby`: el jugador es troba al vestíbul.
 - `casino`: el jugador es troba dins del casino.
 
-Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`) i la zona corresponent.
+Quan el jugador entra al casino, el servidor li assigna la posició inicial (`SPAWN`, el punt `playerSpawn` del mapa) i la zona corresponent.
 
-El servidor també comprova que la zona de recepció no hagi arribat a la seva capacitat màxima.
+Si la recepció ja és plena, el jugador no es queda fora: apareix al passadís de sobre la recepció (el punt `spawnPassadis` de la capa `spawn` del mapa), que no és cap zona. El client col·loca el jugador a les `x` i `y` que rep. Només es rebutja l'entrada (`La recepció està plena.`) si el mapa no té aquest punt.
 
 **Resposta del servidor (ACK):**
 
@@ -240,8 +271,8 @@ Payload:
 ```
 
 - `x` i `y`: coordenades del jugador.
-- `direccio`: avall, amunt, esquerra o dreta.
-- `movent`: indica si el jugador està caminant.
+- `direccio`: un dels valors `avall`, `amunt`, `esquerra` o `dreta`.
+- `movent`: un booleà que indica si el jugador està caminant.
 
 El client envia l'última posició com a màxim cada 100 ms.
 Quan el jugador s'atura, també envia `movent: false`.
@@ -250,6 +281,7 @@ El servidor valida el moviment abans d'actualitzar la posició:
 
 - El jugador ha d'estar dins del casino.
 - Les coordenades han de ser vàlides dins del mapa.
+- `direccio` i `movent` han de tenir els tipus i valors permesos.
 - La velocitat màxima permesa és de 160 píxels per segon, amb un marge addicional de 40 píxels.
 
 **Resposta del servidor (ACK):**
@@ -631,15 +663,62 @@ Errors (en català): `Has d'estar dins del casino.`, `Has d'estar a prop d'una t
 
 **Client:** `client/src/services/ruleta.js` tradueix aquests esdeveniments al format del panell (`stores/ruleta.js`, en català: `vermell`, `parell`…), i `client/src/components/casino/PanelRuleta.vue` és el panell, que surt a `CasinoView` quan ets a la zona.
 
+### 3.13. Recàrrega diària a la caixa (MIG-11)
+
+**Direcció:** Client → Servidor (amb resposta ACK).
+
+| Esdeveniment | Payload | Resposta correcta |
+|---|---|---|
+| `reclamarRecargaCaja` | `{}` | `{ "ok": true, "fichas": 200, "saldo": 225 }` |
+
+El servidor identifica el compte només amb `socket.data.usuari.id` i comprova la posició guardada al servidor: el jugador ha d'estar al casino i a un màxim de 48 píxels del punt `caixa` del mapa. El payload no admet identificador, saldo, import ni coordenades.
+
+La recàrrega suma 200 fitxes si el saldo actual és inferior a 50 i han passat almenys 24 hores des de `usuaris.ultima_recarrega`. En cas contrari, l'ACK retorna `{ "ok": false, "codigo": "...", "error": "..." }`. Tant el saldo com la data es llegeixen i actualitzen a MySQL dins d'una transacció amb bloqueig de fila.
+
+Errors: `Petició de recàrrega no vàlida.`, `No s’ha pogut identificar el teu compte.`, `Has d’estar dins del casino.`, `Has d’estar a prop de la caixa.`, `Només pots reclamar-la si tens menys de 50 fitxes.` i `La recàrrega només està disponible cada 24 hores.`
+
+**Client:** Phaser mostra `Prem E · Recàrrega` a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
+
+
+### 3.14. Consulta de l'estat de la recàrrega (RIC-10)
+
+**Direcció:** Client → Servidor (amb resposta ACK).
+
+| Esdeveniment | Payload | Resposta correcta |
+|---|---|---|
+| `consultarRecargaCaja` | `{}` | `{ "ok": true, "saldo": 25, "disponible": true, "tempsRestant": 0, "fichas": 200 }` |
+
+El servidor identifica el compte amb `socket.data.usuari.id` i comprova que el jugador és dins del casino i a prop de la caixa, amb les mateixes validacions que MIG-11.
+
+La consulta no modifica el saldo ni la data de l'última recàrrega.
+
+**Dades de la resposta:**
+
+- `saldo`: saldo actual de l'usuari.
+- `disponible`: indica si el saldo és inferior a 50 fitxes i han passat les 24 hores necessàries.
+- `tempsRestant`: mil·lisegons que falten perquè acabi el període d'espera. Si no hi ha espera, retorna 0.
+- `fichas`: quantitat de fitxes de la recàrrega (200).
+
+En cas d'error, l'ACK retorna `{ "ok": false, "error": "..." }`.
+
+**Client:** `PanelCaja.vue` consulta l'estat quan s'obre la caixa i després de reclamar la recàrrega. Mostra la disponibilitat o el temps restant en hores i minuts, i desactiva el botó quan la recàrrega no està disponible. Quan acaba el temps d'espera, torna a consultar el servidor. El temporitzador s'atura quan es tanca el panell.
+
+
 ## 4. Flux de connexió i registre
 
 1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.
 2. El client estableix una connexió amb el servidor Socket.IO amb el token al *handshake*. Si el token no és vàlid, la connexió es rebutja (`TOKEN_INVALID`).
 3. El client envia `registrarJugador` amb l'avatar i el color. El nom és el del compte.
-4. El servidor valida les dades rebudes.
-5. Si les dades són correctes, crea i emmagatzema el jugador.
-6. El servidor envia `listaJugadores` al jugador que acaba de registrar-se.
-7. El servidor emet `jugadorConectado` a la resta de jugadors registrats.
+   Si és una reconexió automàtica, inclou `recuperar: true`.
+4. El servidor valida les dades i comprova la identitat autenticada.
+5. Si hi ha un registre pendent del mateix compte dins dels 30 segons, el servidor
+   restaura el jugador existent;
+   altrament, si és un registre nou vàlid, crea i emmagatzema el jugador.
+6. En un registre nou, el servidor envia `listaJugadores`. En una recuperació,
+   inclou la llista actualitzada a l'ACK com a `jugadores`.
+7. El servidor emet `jugadorConectado` a la resta en un registre nou. En una
+   recuperació, els altres jugadors reben `jugadorDesconectado` per l'ID antic
+   i `jugadorConectado` pel nou.
 8. El servidor respon al client mitjançant l'ACK amb `{ "ok": true }`.
 9. Si el registre és rebutjat, respon amb `{ "ok": false, "error": "..." }`.
 
@@ -648,8 +727,21 @@ Errors (en català): `Has d'estar dins del casino.`, `Has d'estar a prop d'una t
 1. Un jugador perd la connexió o tanca la pàgina.
 2. Socket.IO detecta la desconnexió mitjançant l'esdeveniment intern `disconnect`.
 3. El servidor comprova si el jugador estava registrat.
-4. Si estava registrat, l'elimina de la llista de jugadors connectats.
-5. El servidor emet `jugadorDesconectado` a la resta de jugadors registrats.
+4. Si és una pèrdua de transport (`transport close`, `transport error` o `ping timeout`),
+   el servidor marca el jugador com a `reconectando` i conserva la posició, la zona,
+   la sessió del casino i l'estat de joc durant 30 segons. Emet `jugadorActualizado`;
+   els altres clients mostren l'estat temporal.
+5. Si el mateix compte torna abans de 30 segons amb un token vàlid, el servidor
+   substitueix l'ID del socket i restaura el jugador, la posició, la sessió del casino
+   i l'estat de joc. La mà activa de blackjack i la participació en la ronda de ruleta
+   es conserven; la recuperació no torna a cobrar l'aposta. El socket recuperat rep la
+   llista actualitzada al camp `jugadores` de l'ACK de `registrarJugador`, no mitjançant
+   `listaJugadores`. Si correspon, es torna a unir a la sala de ruleta i rep l'estat de
+   la ronda. A la resta els envia `jugadorDesconectado` per l'ID antic i
+   `jugadorConectado` pel nou.
+6. Si no torna abans de 30 segons, el servidor elimina el registre i emet
+   `jugadorDesconectado`. Les sortides voluntàries i les desconnexions iniciades pel
+   servidor continuen eliminant el jugador immediatament.
 
 ## 6. Zones, ocupació i proximitat al bar (MIG-05)
 

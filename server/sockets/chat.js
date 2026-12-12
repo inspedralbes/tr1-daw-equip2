@@ -16,8 +16,12 @@ const LONGITUD_MAXIMA = 200;
 const MAXIM_MISSATGES = 5;
 const FINESTRA_MS = 5000;
 
-// Hora dels últims missatges de cada socket, per al límit.
+// Hora dels últims missatges de cada compte, també després de reconnectar.
 const enviamentsRecents = new Map();
+
+function limpiarLimitesChat(usuarioId) {
+  enviamentsRecents.delete(usuarioId);
+}
 
 function configurarChat(io, socket) {
   socket.on(EVENTOS.ENVIAR_MENSAJE, (datos, responder) => {
@@ -58,12 +62,13 @@ function configurarChat(io, socket) {
 
     // Límit de missatges: es compten els dels últims 5 segons.
     const ara = Date.now();
-    const recents = (enviamentsRecents.get(socket.id) || []).filter(
+    const usuarioId = socket.data.usuari.id;
+    const recents = (enviamentsRecents.get(usuarioId) || []).filter(
       hora => ara - hora < FINESTRA_MS
     );
 
     if (recents.length >= MAXIM_MISSATGES) {
-      enviamentsRecents.set(socket.id, recents);
+      enviamentsRecents.set(usuarioId, recents);
       return responderMensaje({
         ok: false,
         error: 'Massa missatges seguits. Espera uns segons.'
@@ -71,7 +76,7 @@ function configurarChat(io, socket) {
     }
 
     recents.push(ara);
-    enviamentsRecents.set(socket.id, recents);
+    enviamentsRecents.set(usuarioId, recents);
 
     const mensaje = {
       id: crypto.randomUUID(),
@@ -93,9 +98,6 @@ function configurarChat(io, socket) {
     responderMensaje({ ok: true });
   });
 
-  socket.on('disconnect', () => {
-    enviamentsRecents.delete(socket.id);
-  });
 }
 
-module.exports = { configurarChat };
+module.exports = { configurarChat, limpiarLimitesChat };

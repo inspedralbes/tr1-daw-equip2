@@ -46,6 +46,12 @@ async function entrarCasino() {
 <template>
   <div class="view">
     <BaseCard title="Lobby">
+      <!-- Perfil y ránking (JAN-12) -->
+      <nav class="enllacos" aria-label="El meu compte">
+        <RouterLink :to="{ name: 'perfil' }">👤 El meu perfil</RouterLink>
+        <RouterLink :to="{ name: 'ranquing' }">🏆 Rànquing</RouterLink>
+      </nav>
+
       <p v-if="errorEntrada" class="avis" role="alert">
           {{ errorEntrada }}
       </p>
@@ -84,6 +90,14 @@ async function entrarCasino() {
 .view {
   max-width: 640px;
   margin: 0 auto;
+}
+
+.enllacos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  font-weight: 600;
 }
 
 .avis {

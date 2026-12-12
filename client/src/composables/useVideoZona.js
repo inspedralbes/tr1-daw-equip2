@@ -4,13 +4,15 @@ import { useJugadoresStore } from '@/stores/jugadores'
 import { useLlamadaStore } from '@/stores/llamada'
 import { useSalaVideo } from '@/composables/useSalaVideo'
 import { socket, actualizarEstadoLlamada } from '@/services/socket'
+import { obtenirIceServers } from '@/services/turn'
 
 export function useVideoZona() {
   const sesion = useSesionStore()
   const jugadores = useJugadoresStore()
   const llamada = useLlamadaStore()
-  const video = useSalaVideo(socket)
-
+  const video = useSalaVideo(socket, {
+    carregarIceServers: () => obtenirIceServers(sesion.token),
+  })
   const zonaActual = computed(() => {
     const jugador = jugadores.buscar(sesion.id)
 

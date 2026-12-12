@@ -8,8 +8,7 @@
 const crypto = require('crypto');
 const EVENTOS = require('../../shared/eventos');
 const { jugadores } = require('./jugadores');
-const { ajustarSaldo } = require('./saldo');
-const { errors } = require('../../db');
+const { errors, escurabutxaques } = require('../../db');
 
 // Els mateixos símbols que pinta el client (PhaserCanvas.vue).
 const SIMBOLS = ['🍒', '🍋', '🔔', '⭐', '🍇', '7️⃣'];
@@ -35,6 +34,10 @@ const MAQUINA_VALIDA = /^slot_(0[1-9]|10)$/;
 // Una tirada nova no pot començar fins que el client ha acabat l'animació dels rodets (2 s).
 const DURADA_TIRADA_MS = 2000;
 const ultimaTirada = new Map();
+
+function limpiarCooldownEscurabutxaques(usuarioId) {
+  ultimaTirada.delete(usuarioId);
+}
 
 // Tres símbols a l'atzar. crypto.randomInt és un generador segur i sense biaix.
 function generarRodets() {
@@ -82,31 +85,36 @@ function configurarEscurabutxaques(io, socket) {
     }
 
     const ara = Date.now();
+    const usuariId = socket.data.usuari.id;
 
-    if (ara - (ultimaTirada.get(socket.id) || 0) < DURADA_TIRADA_MS) {
+    const tiradaAnterior = ultimaTirada.get(usuariId);
+    if (ara - (tiradaAnterior?.hora ?? 0) < DURADA_TIRADA_MS) {
       return responderTirada({ ok: false, error: 'La màquina encara gira.' });
     }
 
     // Es marca abans d'anar a la BD: així dues peticions alhora no poden fer dues tirades.
-    ultimaTirada.set(socket.id, ara);
-    const usuariId = socket.data.usuari.id;
+    const marcaTirada = { hora: ara };
+    ultimaTirada.set(usuariId, marcaTirada);
 
     try {
-      // 1. Es resta l'aposta. Si no n'hi ha prou, la BD no canvia res i dona SaldoInsuficient.
-      let saldoNou = await ajustarSaldo(usuariId, -datos.aposta);
+    // Generar el resultat de la tirada.
+    const rodets = generarRodets();
+    const premi = calcularPremi(rodets, datos.aposta);
 
-      // 2. El resultat i, si n'hi ha, el premi.
-      const rodets = generarRodets();
-      const premi = calcularPremi(rodets, datos.aposta);
-
-      if (premi > 0) {
-        saldoNou = await ajustarSaldo(usuariId, premi);
-      }
+    // Desar la partida, l'aposta i actualitzar el saldo.
+    const saldoNou = await escurabutxaques.registrarTirada(
+    usuariId,
+    datos.aposta,
+    rodets,
+    premi
+    );
 
       responderTirada({ ok: true, rodets, premi, saldo: saldoNou });
     } catch (error) {
       // Si no s'ha pogut tirar, es pot tornar a provar de seguida (p. ex. amb una aposta més petita).
-      ultimaTirada.delete(socket.id);
+      if (ultimaTirada.get(usuariId) === marcaTirada) {
+        ultimaTirada.delete(usuariId);
+      }
 
       if (error instanceof errors.SaldoInsuficient) {
         return responderTirada({ ok: false, error: 'No tens prou fitxes.' });
@@ -117,9 +125,6 @@ function configurarEscurabutxaques(io, socket) {
     }
   });
 
-  socket.on('disconnect', () => {
-    ultimaTirada.delete(socket.id);
-  });
 }
 
 module.exports = {
@@ -128,5 +133,6 @@ module.exports = {
   PREMIS_TRIO,
   generarRodets,
   calcularPremi,
-  apostaValida
+  apostaValida,
+  limpiarCooldownEscurabutxaques
 };

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useSesionStore } from '@/stores/sesion'
@@ -21,27 +21,48 @@ const enBlackjack = computed(() => jugadores.buscar(sesion.id)?.zona === 'blackj
 
 const taula = ref('blackjack_01')
 const aposta = ref(10)
-const ma = ref(null)
+const ma = ref(sesion.manoBlackjack)
 const esperant = ref(false)
 const error = ref('')
+
+watch(() => sesion.manoBlackjack, (maRecuperada) => {
+  ma.value = maRecuperada
+})
 
 const enJoc = computed(() => ma.value !== null && !ma.value.acabada)
 const visible = computed(() => enBlackjack.value || enJoc.value)
 
-async function fer(jugada) {
+async function fer(jugada, so) {
   if (esperant.value) return
   esperant.value = true
   error.value = ''
   const resultat = await jugada()
   esperant.value = false
-  if (resultat.ok) ma.value = resultat.ma
+  if (resultat.ok) {
+    ma.value = resultat.ma
+    sesion.manoBlackjack = resultat.ma
+    if (so) {
+      eventBus.emit('so:reproduir', so)
+    }
+    // Reproduïm el so segons el resultat de la mà
+    if (ma.value.acabada) {
+        if (ma.value.resultat === 'guanya' ||
+            ma.value.resultat === 'blackjack') {
+            eventBus.emit('so:reproduir', 'premi')
+        } else if (ma.value.resultat === 'empat') {
+            eventBus.emit('so:reproduir', 'empat')
+        } else {
+            eventBus.emit('so:reproduir', 'perdua')
+        }
+    }
+  }
   else error.value = resultat.error
 }
 
-const comencar = () => fer(() => repartir(taula.value, aposta.value))
-const carta = () => fer(demanarCarta)
+const comencar = () => fer(() => repartir(taula.value, aposta.value), 'barallar')
+const carta = () => fer(demanarCarta, 'blackjack')
 const plantar = () => fer(plantarse)
-const doblarAposta = () => fer(doblar)
+const doblarAposta = () => fer(doblar, 'blackjack')
 
 // 'A♠ 10♥ 🂠' (🂠 = la carta del crupier que encara no es veu). Per al lector de pantalla.
 function textCartes(cartes) {

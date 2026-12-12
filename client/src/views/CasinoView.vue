@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import PhaserCanvas from '@/components/PhaserCanvas.vue'
@@ -14,13 +14,15 @@ import PanelChat from '@/components/casino/PanelChat.vue'
 import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
 import { useSesionStore } from '@/stores/sesion'
+import { useVisitaStore } from '@/stores/visita'
 import { useJugadoresStore } from '@/stores/jugadores'
 import PanelRuleta from '@/components/casino/PanelRuleta.vue'
+import PanelCaja from '@/components/casino/PanelCaja.vue'
 import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
 
 const router = useRouter()
 const errorSalida = ref('')
-const { local, remots, dins, confirmada, error, sortir } = useVideoZona()
+const { local, remots, dins, confirmada, error, estatIce, sortir } = useVideoZona()
 
 // Avisos de zona, llamada, mesa, casino y premios (JAN-11).
 useAvisosCasino({ confirmada })
@@ -29,6 +31,19 @@ useAvisosCasino({ confirmada })
 const sesion = useSesionStore()
 const jugadores = useJugadoresStore()
 const enRuleta = computed(() => jugadores.buscar(sesion.id)?.zona === 'roulette')
+
+// Resumen de la visita (JAN-10): se apunta desde que entras hasta que sales.
+const visita = useVisitaStore()
+onMounted(() => visita.iniciar(sesion.saldo))
+
+// Cada persona que aparece en tu llamada cuenta como «has parlat amb».
+watch(
+  remots,
+  (lista) => {
+    for (const remoto of lista) visita.agregarCompanero(remoto.id, remoto.nom)
+  },
+  { deep: true },
+)
 
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
@@ -42,6 +57,7 @@ async function sortirCasino() {
       return
     }
 
+    visita.terminar(sesion.saldo)
     router.push({ name: 'resum' })
   } catch (error) {
     errorSalida.value = 'No s\'ha pogut contactar amb el servidor.'
@@ -144,6 +160,7 @@ onUnmounted(() => {
     >
       <PhaserCanvas />
     </div>
+    <PanelCaja />
 
     <!-- Esquerra: fitxes i botons, qui hi ha, els avisos i com es juga -->
     <div class="casino__esquerra">
@@ -178,16 +195,16 @@ onUnmounted(() => {
 
       <p class="casino__ajuda">
         <span><kbd>←↑↓→</kbd> o <kbd>WASD</kbd> moure't</span>
-        <span><kbd>E</kbd> jugar a l'escurabutxaques</span>
+        <span><kbd>E</kbd> usar l'escurabutxaques o la caixa</span>
         <span><kbd>Esc</kbd> o clic al joc: deixar el xat</span>
       </p>
     </div>
 
-    <!-- Dalt al mig: la videotrucada, petita. El jugador sempre va al centre, així no el tapa -->
     <PanelVideo
       v-if="dins"
       :local="local"
       :remots="remots"
+      :estat-ice="estatIce"
       class="casino__video"
       @sortir="sortir"
     />

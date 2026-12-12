@@ -66,8 +66,9 @@ export class Multiplayer {
         for (const u of Object.values(tots)) {
             const c = this.remots.get(u.id) || this.crear(u);
 
-            c.nom.setText(u.nombre);
+            c.nom.setText(u.reconectando ? `${u.nombre} (reconnectant…)` : u.nombre);
             c.anell.setFillStyle(colorPhaser(u.color), 0.55);
+            c.grup.setAlpha(u.reconectando ? 0.55 : 1);
             this.actualitzarIcones(c, u);
             const anterior = c.dades;
 
@@ -79,7 +80,7 @@ export class Multiplayer {
                     targets: c.grup,
                     x: u.x,
                     y: u.y,
-                    duration: 120,
+                    duration: 110,
                     ease: 'Linear'
                 });
             }

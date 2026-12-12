@@ -31,8 +31,14 @@ const enCasino = computed(() => props.jugador.estado === 'casino')
     <!-- Slot con contenido por defecto: el lobby no pasa nada y se ve el estado;
          el panel del casino lo sustituye por la zona (JAN-06). -->
     <slot name="etiqueta">
-      <span class="jugador__estat" :class="{ 'jugador__estat--casino': enCasino }">
-        {{ enCasino ? 'Al casino' : 'Al lobby' }}
+      <span
+        class="jugador__estat"
+        :class="{
+          'jugador__estat--casino': enCasino,
+          'jugador__estat--reconnectant': jugador.reconectando,
+        }"
+      >
+        {{ jugador.reconectando ? 'Reconectant…' : enCasino ? 'Al casino' : 'Al lobby' }}
       </span>
     </slot>
   </li>
@@ -88,6 +94,11 @@ const enCasino = computed(() => props.jugador.estado === 'casino')
 }
 
 .jugador__estat--casino {
+  border-color: var(--color-gold);
+  color: var(--color-gold-light);
+}
+
+.jugador__estat--reconnectant {
   border-color: var(--color-gold);
   color: var(--color-gold-light);
 }

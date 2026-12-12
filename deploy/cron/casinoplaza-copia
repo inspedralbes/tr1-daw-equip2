@@ -1,0 +1,6 @@
+# copia de seguretat de la bd i de les fotos cada nit a les 3:30, hora del servidor (HUG-08)
+# va a /etc/cron.d/casinoplaza-copia: el copia desplegar.sh quan canvia (doc/desplegament.md)
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+30 3 * * * root /opt/casinoplaza/deploy/copia-bd.sh >> /var/log/casinoplaza-copies.log 2>&1

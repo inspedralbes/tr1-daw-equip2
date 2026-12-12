@@ -68,9 +68,11 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD al .env}
     volumes:
       - db_data:/var/lib/mysql
-      # a produccio nomes l'esquema: 02-dades-prova.sql te usuaris amb una contrasenya coneguda
-      # s'executa nomes el primer cop, amb el volum buit (JOR-02). si n'hi ha un altre, s'afegeix aqui
+      # a produccio l'esquema i les migracions, sense 02-dades-prova.sql (te usuaris amb una contrasenya coneguda)
+      # s'executen nomes el primer cop, amb el volum buit (JOR-02). si n'hi ha un altre, s'afegeix aqui
+      # i al servidor s'aplica a ma (doc/desplegament.md)
       - ./docker/mysql/init/01-esquema.sql:/docker-entrypoint-initdb.d/01-esquema.sql:ro
+      - ./docker/mysql/init/03-mig09-ruleta.sql:/docker-entrypoint-initdb.d/03-mig09-ruleta.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s

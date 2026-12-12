@@ -1112,6 +1112,19 @@
                  "width":0,
                  "x":640,
                  "y":864
+                },
+                {
+                 "height":0,
+                 "id":45,
+                 "name":"spawnPassadis",
+                 "opacity":1,
+                 "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":640,
+                 "y":620
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -1120,7 +1133,7 @@
          "y":0
         }],
  "nextlayerid":9,
- "nextobjectid":45,
+ "nextobjectid":46,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

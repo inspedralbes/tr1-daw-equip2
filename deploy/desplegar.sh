@@ -38,9 +38,22 @@ main() {
     versio=$(git describe --tags --always)
     echo "desplegant $versio ($origen)"
 
+    # copia de la bd abans de desplegar, per si la versio nova la fa malbe (HUG-08).
+    # si no es pot fer (p. ex. amb els contenidors aturats) s'avisa i es desplega igualment
+    if ! bash deploy/copia-bd.sh >> /var/log/casinoplaza-copies.log 2>&1; then
+        echo "avis: no s'ha pogut fer la copia de la bd (mira /var/log/casinoplaza-copies.log)"
+    fi
+
     # --wait espera que tots els contenidors estiguin healthy. si algun no hi arriba, l'script falla
     docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 300
     docker image prune -f > /dev/null
+
+    # el cron de les copies de cada nit (HUG-08): si el del repo ha canviat, es copia.
+    # cron llegeix els fitxers nous de /etc/cron.d sol, no cal reiniciar-lo
+    if ! cmp -s deploy/cron/casinoplaza-copia /etc/cron.d/casinoplaza-copia; then
+        echo "el cron de les copies ha canviat, s'actualitza"
+        install -m 644 deploy/cron/casinoplaza-copia /etc/cron.d/casinoplaza-copia
+    fi
 
     # si la configuracio de nginx del repo ha canviat, es copia. si te errors es torna a la d'abans
     if ! cmp -s deploy/nginx/casinoplaza.conf "$nginx_conf"; then

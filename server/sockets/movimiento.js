@@ -18,6 +18,7 @@ const { entrarEnMesa, salirDeMesa } = require('./ruleta');
 const INTERVALO_MOVIMIENTO = 100;
 const VELOCIDAD_MAXIMA = 160;
 const MARGEN_MOVIMIENTO = 40;
+const DIRECCIONS_VALIDES = new Set(['avall', 'amunt', 'esquerra', 'dreta']);
 
 // Distancia máxima para considerar que alguien está cerca del bar.
 const DISTANCIA_BAR = 100;
@@ -34,7 +35,10 @@ function validarMovimiento(jugador, datos, ahora) {
     return 'El jugador no está dentro del casino.';
   }
 
-  if (!datos || !posicionValida(datos.x, datos.y)) {
+  if (!datos || typeof datos !== 'object' || Array.isArray(datos) ||
+      !posicionValida(datos.x, datos.y) ||
+      !DIRECCIONS_VALIDES.has(datos.direccio) ||
+      typeof datos.movent !== 'boolean') {
     return 'Posición no válida.';
   }
 
@@ -140,6 +144,7 @@ function actualizarSalaRuleta(io, socket, jugador) {
   if (mesaActual) {
     entrarEnMesa(io, socket, mesaActual).catch(error => {
       console.error('Error entrando en la ruleta:', error);
+      salirDeMesa(socket, mesaActual);
     });
   }
 }
@@ -200,7 +205,7 @@ function configurarMovimiento(io) {
 
         // Abandonamos cualquier mesa de ruleta al volver al lobby.
         for (const mesa of MESAS_RULETA) {
-          socket.leave(mesa.id);
+          if (socket.rooms.has(mesa.id)) salirDeMesa(socket, mesa.id);
         }
 
         posicionesPendientes.delete(socket.id);
@@ -273,4 +278,4 @@ function difundirPosiciones(io) {
   posicionesPendientes.clear();
 }
 
-module.exports = { configurarMovimiento };
+module.exports = { configurarMovimiento, validarMovimiento };
