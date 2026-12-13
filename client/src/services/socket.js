@@ -1,3 +1,4 @@
+import { useLlamadaStore } from '@/stores/llamada'
 // Servicio único de Socket.IO (JAN-04).
 //
 // Es el ÚNICO archivo que habla con el servidor. Los componentes no usan el socket:
@@ -23,6 +24,13 @@ function registrarEscuchas() {
   escuchasRegistradas = true
 
   const jugadores = useJugadoresStore()
+  const llamada = useLlamadaStore()
+  socket.on('webrtc:proximitat', ({ sala }) => {
+    llamada.salaProximitat = sala
+  })
+  socket.on('disconnect', () => {
+    llamada.salaProximitat = null
+  })
 
   socket.on(EVENTOS.LISTA_JUGADORES, (lista) => jugadores.establecerLista(lista))
   socket.on(EVENTOS.JUGADOR_CONECTADO, (jugador) => jugadores.agregar(jugador))

@@ -1,3 +1,4 @@
+const { actualitzarParelles } = require('./proximitat');
 const EVENTOS = require('../../shared/eventos');
 
 const {
@@ -168,6 +169,9 @@ function actualizarPosicion(jugador, datos, ahora, io) {
 
   // Comprobamos la proximidad al bar después de actualizar la posición.
   actualizarProximidadBar(io, jugador);
+  if (zonaAnterior === 'bar' || jugador.zona === 'bar') {
+    actualitzarParelles(io, jugadores);
+  }
 
   // Actualizamos también la sala de ruleta según su nueva posición.
   actualizarSalaRuleta(

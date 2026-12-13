@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 export const useLlamadaStore = defineStore('llamada', () => {
   // ── Estado ──
   const zona = ref(null) // p. ej. 'ruleta', 'bar'... null = no estoy en ninguna llamada
+  const salaProximitat = ref(null)
   const participantes = ref([]) // ids de los jugadores de la llamada (sin contarme a mí)
   const microActivo = ref(true)
   const camaraActiva = ref(true)
@@ -44,6 +45,7 @@ export const useLlamadaStore = defineStore('llamada', () => {
 
   return {
     zona,
+    salaProximitat,
     participantes,
     microActivo,
     camaraActiva,

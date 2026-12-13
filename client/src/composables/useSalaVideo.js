@@ -19,7 +19,7 @@ const ICE_PER_DEFECTE = [{ urls: 'stun:stun.l.google.com:19302' }]
 const MISSATGES_ERROR = {
   SALA_PLENA: 'La sala és plena (màxim 6 persones).',
   DADES_INVALIDES: 'Les dades de la trucada no són vàlides.',
-  ZONA_INVALIDA: 'No ets a la zona de la taula.',
+  ZONA_INVALIDA: 'No pots entrar en aquesta sala des de la teva zona.',
 }
 
 const ESTATS = {
@@ -44,6 +44,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   // Estat intern que Vue no ha de vigilar: id -> { pc, candidatsPendents, remotaFeta, temporitzador }
   const connexions = new Map()
   let streamLocal = null
+  let salaActual = null
   let intentTrucada = 0
   let servidorsIce = iceServers
 
@@ -195,7 +196,8 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   // ---------- Senyalització (esdeveniments del servidor) ----------
 
   // Som el nouvingut: truquem a tots els qui ja hi eren.
-  async function alRebrePeers({ peers }) {
+  async function alRebrePeers({ sala, peers }) {
+    if (sala !== salaActual) return
     confirmada.value = true
     for (const { id, nom } of peers) {
       try {
@@ -255,7 +257,8 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
     tancarConnexio(id)
   }
 
-  function alError({ codi }) {
+  function alError({ codi, sala }) {
+    if (sala && sala !== salaActual) return
     error.value = MISSATGES_ERROR[codi] ?? codi
     sortir()
   }
@@ -305,6 +308,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   async function unirse(sala, nom) {
     if (dins.value) return
 
+    salaActual = sala
     dins.value = true
     error.value = ''
 
@@ -330,7 +334,8 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   function sortir() {
     intentTrucada++
 
-    if (dins.value) socket.emit('webrtc:leave')
+    if (dins.value && socket.connected) socket.emit('webrtc:leave', { sala: salaActual })
+    salaActual = null
     for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.off(esdeveniment, funcio)
     for (const id of connexions.keys()) tancarConnexio(id)
     aturarMitjans()
