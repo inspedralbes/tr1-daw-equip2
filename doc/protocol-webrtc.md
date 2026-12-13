@@ -43,6 +43,16 @@ Nouvingut (N)                 Servidor                    Present (P)
 | `webrtc:error` | `{ codi, sala? }` | `DADES_INVALIDES`, `ZONA_INVALIDA` o `SALA_PLENA` |
 | `webrtc:proximitat` | `{ sala: "bar-7" }` o `{ sala: null }` | Assigna o tanca una conversa del bar per als dos jugadors |
 
+### Indicador de qui parla (JOR-09)
+
+Cada fitxa de la ruleta, el blackjack i el bar mostra una vora verda quan detecta veu. També funciona amb la foto de perfil i pot marcar diverses persones alhora, inclòs el jugador local.
+
+`PanelVideo` passa l'estat del micròfon de JOR-04 a `VideoTile`. El servei `detectorVeu.js` reutilitza el `MediaStream` de la fitxa. Comparteix un `AudioContext` i crea un `AnalyserNode` per participant amb micròfon. Cada 60 ms calcula el volum RMS de 2.048 mostres. L'indicador s'encén a partir de 0,03 i s'apaga després de cinc lectures seguides per sota de 0,015 (uns 300 ms). Silenciar el micròfon o perdre la pista anul·la aquest marge.
+
+L'anàlisi és local. No demana permisos, no grava la conversa i no afegeix missatges a Socket.IO ni trànsit a WebRTC o TURN. Només el vídeo reprodueix el so. Quan canvia el flux o desapareix la fitxa, Vue retira les escoltes, cancel·la l'interval i desconnecta els nodes. L'últim detector tanca el context. Després d'un tall, la trucada espera que MIG-10 recuperi la sessió i, al bar, que el servidor assigni la sala.
+
+**Limitacions.** Es mesura el volum, sense distingir la veu del soroll de fons. Un soroll fort pot activar la vora i una veu molt fluixa pot passar desapercebuda. Cada navegador pren les seves mesures i els indicadors poden variar entre jugadors. Si el navegador suspèn el context, cal prémer una tecla o tocar la pàgina. Sense Web Audio la trucada continua sense indicador.
+
 ### Converses al bar (JOR-07)
 
 El servidor recorre els jugadors lliures del bar i busca per a cadascun el més proper a 100 px o menys. Cada parella té una sala exclusiva de dues persones. Si arriba algú més a prop, la parella es manté mentre tots dos siguin al bar i la distància sigui inferior a 130 px.

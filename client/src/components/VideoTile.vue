@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watchEffect, computed } from 'vue'
 import { URL_SERVIDOR } from '@/services/config'
+import { detectarVeu } from '@/services/detectorVeu'
 
 const props = defineProps({
   stream: { type: Object, default: null },
@@ -9,9 +10,19 @@ const props = defineProps({
   local: { type: Boolean, default: false },
   foto: { type: String, default: null },
   camaraActiva: { type: Boolean, default: true },
+  microActiu: { type: Boolean, default: false },
 })
 
 const video = ref(null)
+const parlant = ref(false)
+
+// Vue atura el detector quan canvia el flux, se silencia el micro o es desmunta la fitxa.
+watchEffect((netejar) => {
+  if (!props.microActiu || !props.stream) return
+  netejar(detectarVeu(props.stream, (actiu) => {
+    parlant.value = actiu
+  }))
+})
 
 // Comprovar si podem mostrar el vídeo.
 const mostrarVideo = computed(() => {
@@ -35,7 +46,7 @@ watchEffect(() => {
 </script>
 
 <template>
-  <figure class="tile">
+  <figure class="tile" :class="{ 'tile--parlant': parlant }">
     <video
       ref="video"
       class="tile__video"
@@ -55,7 +66,7 @@ watchEffect(() => {
     </div>
 
     <figcaption class="tile__peu">
-      <span>{{ nom }}</span>
+      <span>{{ nom }}<span v-if="parlant" class="sr-only"> està parlant</span></span>
       <span v-if="estat" class="tile__estat">{{ estat }}</span>
     </figcaption>
   </figure>
@@ -70,6 +81,12 @@ watchEffect(() => {
   background: var(--color-surface-raised);
   border: 2px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.tile--parlant {
+  border-color: #4ade80;
+  outline: 3px solid #4ade80;
+  outline-offset: -3px;
 }
 
 .tile__video {
