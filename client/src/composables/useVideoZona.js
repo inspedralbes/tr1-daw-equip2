@@ -2,6 +2,7 @@ import { computed, watch, onUnmounted } from 'vue'
 import { useSesionStore } from '@/stores/sesion'
 import { useJugadoresStore } from '@/stores/jugadores'
 import { useLlamadaStore } from '@/stores/llamada'
+import { useConexionStore } from '@/stores/conexion'
 import { useSalaVideo } from '@/composables/useSalaVideo'
 import { socket, actualizarEstadoLlamada } from '@/services/socket'
 import { obtenirIceServers } from '@/services/turn'
@@ -10,6 +11,7 @@ export function useVideoZona() {
   const sesion = useSesionStore()
   const jugadores = useJugadoresStore()
   const llamada = useLlamadaStore()
+  const conexion = useConexionStore()
   const video = useSalaVideo(socket, {
     carregarIceServers: () => obtenirIceServers(sesion.token),
   })
@@ -31,7 +33,18 @@ export function useVideoZona() {
     return null
   })
 
-  watch(salaActual, (sala) => {
+  // MIG-10 pot recuperar la mateixa taula amb un altre identificador.
+  // Si ja havíem penjat manualment, no tornem a entrar a la taula.
+  let recuperarTrucada = false
+  watch([salaActual, () => conexion.estado], ([sala, estat], [anterior]) => {
+    if (estat !== 'conectada') {
+      if (video.dins.value) recuperarTrucada = true
+      video.sortir()
+      llamada.salir()
+      return
+    }
+    if (sala === anterior && !recuperarTrucada) return
+    recuperarTrucada = false
     video.sortir()
     llamada.salir()
     if (sala) {
@@ -85,6 +98,7 @@ export function useVideoZona() {
 
   // Informar el servidor de l'estat real de la trucada
   function enviarEstadoLlamada() {
+    if (!socket.connected) return
     const stream = video.local.value
     const enLlamada = video.confirmada.value
 
