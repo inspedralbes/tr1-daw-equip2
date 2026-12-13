@@ -1,3 +1,4 @@
+const { actualitzarParelles } = require('./proximitat');
 const { usuaris,sessions } = require('../../db');
 const EVENTOS = require('../../shared/eventos');
 const { SPAWN, SPAWN_PASILLO, ZONAS, obtenerZona } = require('../../shared/zonas');
@@ -225,6 +226,7 @@ function configurarJugadores(io, socket, opciones = {}) {
         io.to(id).emit(EVENTOS.JUGADOR_CONECTADO, jugador);
       }
 
+      if (jugador.zona === 'bar') actualitzarParelles(io, jugadores);
       return responderRegistro({
         ok: true,
         recuperado: true,
@@ -432,6 +434,7 @@ function configurarJugadores(io, socket, opciones = {}) {
       jugador.movent = false;
 
     } else {
+      if (zonaAnterior === 'bar') actualitzarParelles(io, jugadores);
       // Tancar les coincidències abans de finalitzar la visita.
       await coincidencies.finalitzar(socket.id);
       // Registrar la sortida del casino (JOR-08).
@@ -476,6 +479,7 @@ function configurarJugadores(io, socket, opciones = {}) {
       });
     } finally {
       socket.data.canviantEstat = false;
+      if (jugador.zona === 'bar') actualitzarParelles(io, jugadores);
    }
   });
 

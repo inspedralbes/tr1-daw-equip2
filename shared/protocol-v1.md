@@ -677,7 +677,7 @@ La recàrrega suma 200 fitxes si el saldo actual és inferior a 50 i han passat 
 
 Errors: `Petició de recàrrega no vàlida.`, `No s’ha pogut identificar el teu compte.`, `Has d’estar dins del casino.`, `Has d’estar a prop de la caixa.`, `Només pots reclamar-la si tens menys de 50 fitxes.` i `La recàrrega només està disponible cada 24 hores.`
 
-**Client:** Phaser mostra `Prem E · Recàrrega` a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
+**Client:** Phaser mostra l'indicador de la tecla E (`game/indicadorTecla.js`) amb el text «Recàrrega» a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
 
 
 ### 3.14. Consulta de l'estat de la recàrrega (RIC-10)
@@ -703,6 +703,23 @@ En cas d'error, l'ACK retorna `{ "ok": false, "error": "..." }`.
 
 **Client:** `PanelCaja.vue` consulta l'estat quan s'obre la caixa i després de reclamar la recàrrega. Mostra la disponibilitat o el temps restant en hores i minuts, i desactiva el botó quan la recàrrega no està disponible. Quan acaba el temps d'espera, torna a consultar el servidor. El temporitzador s'atura quan es tanca el panell.
 
+
+### 3.15. Barra del bar: demanarBeguda i begudaServida
+
+**Direcció:** Client → Servidor (amb resposta ACK) i Servidor → tots els clients.
+
+| Esdeveniment | Payload | Resposta correcta |
+|---|---|---|
+| `demanarBeguda` | `{ "producte": "cervesa" }` | `{ "ok": true, "producte": "cervesa", "saldo": 995 }` |
+| `begudaServida` | `{ "id": "<socket>", "nombre": "Anna", "producte": "cervesa", "icona": "🍺" }` | (l'envia el servidor a tothom) |
+
+Les consumicions són simbòliques: es paguen amb fitxes i no donen cap avantatge al joc. La carta i els preus són al servidor (`server/sockets/bar.js`): `refresc` 3, `cervesa` 5, `coctel` 15 i `xampany` 50 fitxes. El client en té una còpia a `client/src/services/bar.js` només per pintar-la.
+
+El servidor identifica el compte amb `socket.data.usuari.id` i comprova la posició guardada al servidor: el jugador ha de ser al casino i dins del rectangle `barra` de la capa `interactives` del mapa (davant del mostrador del bar), amb 16 píxels de marge. El payload només admet `producte`. El cobrament fa servir `usuaris.ajustarSaldo` (atòmic) i entre dues begudes del mateix jugador han de passar 2 segons.
+
+Errors: `Aquesta beguda no és a la carta.`, `No s’ha pogut identificar el teu compte.`, `Has d’estar dins del casino.`, `Has d’estar a la barra del bar.`, `El cambrer encara t’està servint l’anterior.` i `No tens prou fitxes.`
+
+**Client:** Phaser mostra l'indicador de la tecla E amb «Demanar» a sobre del jugador quan és a la barra i, en prémer-la, Vue obre `PanelBar.vue`. Quan arriba `begudaServida`, la icona de la beguda surt a sobre de qui l'ha demanada i els altres jugadors del bar reben un avís («L'Anna s'ha pres una cervesa»).
 
 ## 4. Flux de connexió i registre
 
@@ -771,6 +788,19 @@ Es considera que un jugador és a prop quan es troba a 100 píxels o menys.
   Inclou l'identificador, el nom i la distància.
 
 Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
+
+**Videotrucades al bar (JOR-07)**
+
+Per formar parelles, el servidor mesura la distància entre dos jugadors dins de la zona `bar`. Els avisos de MIG-05 mesuren la distància al rectangle i són independents de la trucada.
+
+| Sentit | Esdeveniment | Dades i efecte |
+| --- | --- | --- |
+| Servidor → parella | `webrtc:proximitat` | `{ "sala": "bar-7" }` quan dos jugadors lliures són a 100 px o menys. Només ells hi poden entrar. |
+| Client → servidor | `webrtc:join` | `{ "sala": "bar-7", "nom": "Anna" }`. El segon participant inicia la coincidència de JOR-08. |
+| Client → servidor | `webrtc:leave` | `{ "sala": "bar-7" }` per penjar. La mateixa parella haurà de separar-se 130 px o sortir del bar abans de tornar a coincidir. |
+| Servidor → parella | `webrtc:proximitat` | `{ "sala": null }` a partir de 130 px, en penjar, sortir de la zona o desconnectar-se. |
+
+Vegeu el [protocol WebRTC](../doc/protocol-webrtc.md) per a la senyalització i TURN.
 
 ### 6.1. Visualització de les zones i ocupació (RIC-05)
 

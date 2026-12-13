@@ -17,6 +17,9 @@ const EVENTOS = Object.freeze({
   RECLAMAR_RECARGA_CAJA: 'reclamarRecargaCaja',
   // Consulta de l'estat de la recàrrega (RIC-10).
   CONSULTAR_RECARGA_CAJA: 'consultarRecargaCaja',
+  // Barra del bar: consumicions simbòliques pagades amb fitxes. Igual que a shared/eventos.js
+  DEMANAR_BEGUDA: 'demanarBeguda',
+  BEGUDA_SERVIDA: 'begudaServida',
   // Ruleta compartida (MIG-09).
   ENTRAR_MESA_RULETA: 'entrarMesaRuleta',
   ESTADO_MESA_RULETA: 'estadoMesaRuleta',

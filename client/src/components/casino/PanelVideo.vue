@@ -66,6 +66,7 @@ const emit = defineEmits(['sortir'])
         :nom="sesion.nombre + ' (tu)'"
         :foto="sesion.foto"
         :camara-activa="llamada.camaraActiva"
+        :micro-actiu="llamada.microActivo"
         :estat="avisIce ? 'sense TURN' : ''"
         local
       />
@@ -78,6 +79,7 @@ const emit = defineEmits(['sortir'])
         :estat="textEstat(remot)"
         :foto="jugadores.buscar(remot.id)?.foto"
         :camara-activa="jugadores.buscar(remot.id)?.camaraActiva ?? false"
+        :micro-actiu="jugadores.buscar(remot.id)?.microActivo ?? false"
       />
     </div>
 
