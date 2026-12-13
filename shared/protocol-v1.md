@@ -677,7 +677,7 @@ La recàrrega suma 200 fitxes si el saldo actual és inferior a 50 i han passat 
 
 Errors: `Petició de recàrrega no vàlida.`, `No s’ha pogut identificar el teu compte.`, `Has d’estar dins del casino.`, `Has d’estar a prop de la caixa.`, `Només pots reclamar-la si tens menys de 50 fitxes.` i `La recàrrega només està disponible cada 24 hores.`
 
-**Client:** Phaser mostra `Prem E · Recàrrega` a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
+**Client:** Phaser mostra l'indicador de la tecla E (`game/indicadorTecla.js`) amb el text «Recàrrega» a prop de la caixa. Vue obre el panell i actualitza el saldo de Pinia únicament amb el valor confirmat pel servidor.
 
 
 ### 3.14. Consulta de l'estat de la recàrrega (RIC-10)
