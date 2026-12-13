@@ -26,7 +26,7 @@ Nouvingut (N)                 Servidor                    Present (P)
 | Esdeveniment | Payload | Què fa |
 |---|---|---|
 | `webrtc:join` | `{ sala: string (1-50), nom: string (1-20) }` | Entra a la sala de vídeo. El nom ha de coincidir amb el del compte autenticat. Si ja era en una altra, en surt. Resposta: `webrtc:peers` o `webrtc:error` |
-| `webrtc:leave` | — | Surt de la sala. Els altres reben `webrtc:peer-left` |
+| `webrtc:leave` | `{ sala }` (opcional) | Surt de la sala indicada. Si s'omet, surt de l'actual. Els altres reben `webrtc:peer-left` |
 | `webrtc:offer` | `{ to: socketId, sdp: { type: "offer", sdp: string } }` | Oferta per a un membre de la sala |
 | `webrtc:answer` | `{ to: socketId, sdp: { type: "answer", sdp: string } }` | Resposta a una oferta |
 | `webrtc:ice` | `{ to: socketId, candidate: { candidate, sdpMid, sdpMLineIndex, usernameFragment } }` | Candidat ICE |
@@ -40,7 +40,16 @@ Nouvingut (N)                 Servidor                    Present (P)
 | `webrtc:offer` | `{ from, nom, sdp }` | Oferta reenviada. Porta el `nom` de qui truca |
 | `webrtc:answer` | `{ from, sdp }` | Resposta reenviada |
 | `webrtc:ice` | `{ from, candidate }` | Candidat reenviat |
-| `webrtc:error` | `{ codi }` | `DADES_INVALIDES` (payload, sala, nom o senyal no vàlids) · `SALA_PLENA` (ja hi ha 6 persones) |
+| `webrtc:error` | `{ codi, sala? }` | `DADES_INVALIDES`, `ZONA_INVALIDA` o `SALA_PLENA` |
+| `webrtc:proximitat` | `{ sala: "bar-7" }` o `{ sala: null }` | Assigna o tanca una conversa del bar per als dos jugadors |
+
+### Converses al bar (JOR-07)
+
+El servidor recorre els jugadors lliures del bar i busca per a cadascun el més proper a 100 px o menys. Cada parella té una sala exclusiva de dues persones. Si arriba algú més a prop, la parella es manté mentre tots dos siguin al bar i la distància sigui inferior a 130 px.
+
+El client guarda la sala a Pinia. Quan també rep la zona `bar`, carrega les credencials TURN i fa el mateix `webrtc:join` que a les taules. El servidor reserva el prefix `bar-`, comprova els dos jugadors i la distància en entrar i en reenviar senyals. La sala comuna `bar` no és vàlida.
+
+JOR-08 registra la coincidència quan entra el segon participant. En penjar, canviar de zona, sortir del casino, desconnectar-se o arribar als 130 px, el servidor tanca la coincidència i allibera la parella. Tots dos clients aturen els mitjans en rebre la sala nul·la. En penjar manualment, la mateixa parella no es torna a formar fins que se separen almenys 130 px o un dels dos surt del bar. Indicar la sala a `webrtc:leave` evita que un missatge antic tanqui la conversa següent.
 
 ## Regles del servidor
 

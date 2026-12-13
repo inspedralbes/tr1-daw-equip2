@@ -772,6 +772,19 @@ Es considera que un jugador és a prop quan es troba a 100 píxels o menys.
 
 Aquests esdeveniments són emesos pel servidor mitjançant Socket.IO.
 
+**Videotrucades al bar (JOR-07)**
+
+Per formar parelles, el servidor mesura la distància entre dos jugadors dins de la zona `bar`. Els avisos de MIG-05 mesuren la distància al rectangle i són independents de la trucada.
+
+| Sentit | Esdeveniment | Dades i efecte |
+| --- | --- | --- |
+| Servidor → parella | `webrtc:proximitat` | `{ "sala": "bar-7" }` quan dos jugadors lliures són a 100 px o menys. Només ells hi poden entrar. |
+| Client → servidor | `webrtc:join` | `{ "sala": "bar-7", "nom": "Anna" }`. El segon participant inicia la coincidència de JOR-08. |
+| Client → servidor | `webrtc:leave` | `{ "sala": "bar-7" }` per penjar. La mateixa parella haurà de separar-se 130 px o sortir del bar abans de tornar a coincidir. |
+| Servidor → parella | `webrtc:proximitat` | `{ "sala": null }` a partir de 130 px, en penjar, sortir de la zona o desconnectar-se. |
+
+Vegeu el [protocol WebRTC](../doc/protocol-webrtc.md) per a la senyalització i TURN.
+
 ### 6.1. Visualització de les zones i ocupació (RIC-05)
 
 Quan el jugador entra en una zona, Phaser ressalta

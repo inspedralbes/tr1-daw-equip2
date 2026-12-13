@@ -23,14 +23,20 @@ export function useVideoZona() {
     return jugador.zona
   })
 
-  // Entrar o sortir de la trucada quan canviem de zona
-  watch(zonaActual, async (nuevaZona) => {
+  // La sala del bar pot arribar abans que el lot de posicions.
+  const salaActual = computed(() => {
+    const zona = zonaActual.value
+    if (zona === 'bar') return llamada.salaProximitat
+    if (zona === 'roulette' || zona === 'blackjack') return zona
+    return null
+  })
+
+  watch(salaActual, (sala) => {
     video.sortir()
     llamada.salir()
-
-    if (nuevaZona === 'roulette' || nuevaZona === 'blackjack') {
-      llamada.unirse(nuevaZona)
-      await video.unirse(nuevaZona, sesion.nombre)
+    if (sala) {
+      llamada.unirse(zonaActual.value)
+      video.unirse(sala, sesion.nombre)
     }
   }, { immediate: true })
 

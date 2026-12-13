@@ -7,6 +7,7 @@
 // Esdeveniments (documentats a doc/protocol-webrtc.md):
 //   client -> servidor   webrtc:join, webrtc:leave, webrtc:offer, webrtc:answer, webrtc:ice
 //   servidor -> client   webrtc:peers, webrtc:peer-left, webrtc:offer, webrtc:answer, webrtc:ice, webrtc:error
+const proximitat = require('./server/sockets/proximitat');
 const coincidencies = require('./server/sockets/coincidencies');
 const EVENTOS = require('./shared/eventos');
 const { jugadores } = require('./server/sockets/jugadores');
@@ -87,32 +88,34 @@ function validarSenyal(payload, tipus) {
 
 function registrarSenyalitzacio(io, socket) {
   // Treu el socket de la seva sala de vídeo i avisa la resta.
-function sortirDeLaSala() {
-  const sala = socket.data.videoSala;
-  if (!sala) return;
+  function sortirDeLaSala() {
+    const sala = socket.data.videoSala;
+    if (!sala) return;
 
-  socket.leave(nomDeSala(sala));
-  socket.data.videoSala = null;
+    socket.leave(nomDeSala(sala));
+    socket.data.videoSala = null;
 
-  socket.to(nomDeSala(sala)).emit(
-    EVENTS.PEER_LEFT,
-    { id: socket.id }
-  );
+    socket.to(nomDeSala(sala)).emit(
+      EVENTS.PEER_LEFT,
+      { id: socket.id }
+    );
 
-  // Finalitzar les coincidències de la videotrucada (JOR-08).
-  coincidencies.finalitzar(socket.id);
+    // Finalitzar les coincidències de la videotrucada (JOR-08).
+    coincidencies.finalitzar(socket.id);
 
-  // Netejar l'estat de la videotrucada (JOR-04).
-  const jugador = jugadores.get(socket.id);
+    // Netejar l'estat de la videotrucada (JOR-04).
+    const jugador = jugadores.get(socket.id);
 
-  if (jugador) {
-    jugador.enLlamada = false;
-    jugador.microActivo = false;
-    jugador.camaraActiva = false;
+    if (jugador) {
+      jugador.enLlamada = false;
+      jugador.microActivo = false;
+      jugador.camaraActiva = false;
 
-    io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
+      io.emit(EVENTOS.JUGADOR_ACTUALIZADO, jugador);
+    }
   }
-}
+  socket.data.sortirSalaVideo = sortirDeLaSala;
+
   // Reenvia un senyal a un altre usuari només si tots dos són a la mateixa sala.
   function reenviar(esdeveniment, payload, dadesExtra, tipus) {
     const sala = socket.data.videoSala;
@@ -123,6 +126,8 @@ function sortirDeLaSala() {
     }
 
     const to = payload.to;
+    if (sala.startsWith('bar-') &&
+        (to === socket.id || !proximitat.salaValida(io, jugadores, sala, socket.id))) return;
 
     const membres = io.sockets.adapter.rooms.get(nomDeSala(sala));
     if (!membres || !membres.has(to)) return;
@@ -137,6 +142,14 @@ function sortirDeLaSala() {
       return;
     }
     const { sala, nom } = unio;
+    const esBar = sala.startsWith('bar-');
+    if (sala === 'bar' || (esBar && !proximitat.salaValida(io, jugadores, sala, socket.id)) ||
+        (!esBar && jugadores.get(socket.id)?.zona === 'bar')) {
+      socket.emit(EVENTS.ERROR, { codi: 'ZONA_INVALIDA', sala });
+      return;
+    }
+    if (socket.data.videoSala === sala) return;
+
     // Comprovem que el jugador estigui a la zona de la taula.
     if (sala === 'roulette' || sala === 'blackjack') {
       const jugador = jugadores.get(socket.id);
@@ -153,7 +166,7 @@ function sortirDeLaSala() {
     if (socket.data.videoSala) sortirDeLaSala();
 
     const membres = io.sockets.adapter.rooms.get(nomDeSala(sala));
-    if (membres && membres.size >= MAX_PER_SALA) {
+    if (membres && membres.size >= (esBar ? 2 : MAX_PER_SALA)) {
       socket.emit(EVENTS.ERROR, { codi: 'SALA_PLENA', sala });
       return;
     }
@@ -169,18 +182,24 @@ function sortirDeLaSala() {
     socket.join(nomDeSala(sala));
     socket.emit(EVENTS.PEERS, { sala, peers: presents });
     // Registrar amb qui coincideix el jugador (JOR-08).
-    if (sala === 'roulette' || sala === 'blackjack') {
+    if (esBar || sala === 'roulette' || sala === 'blackjack') {
       for (const participant of presents) {
-      const altreSocket = io.sockets.sockets.get(participant.id);
-
-    if (altreSocket) {
-      coincidencies.iniciar(socket, altreSocket);
+        const altreSocket = io.sockets.sockets.get(participant.id);
+        if (altreSocket) coincidencies.iniciar(socket, altreSocket);
+      }
     }
-  }
-}
   });
 
-  socket.on(EVENTS.LEAVE, sortirDeLaSala);
+  socket.on(EVENTS.LEAVE, (dades) => {
+    // Una sortida endarrerida no ha de tancar una parella nova.
+    const sala = dades?.sala ?? socket.data.videoSala ?? socket.data.salaProximitat;
+    if (sala && sala === socket.data.salaProximitat) {
+      proximitat.penjar(io, jugadores, sala);
+    } else if (sala === socket.data.videoSala) {
+      sortirDeLaSala();
+    }
+  });
+  socket.on('disconnect', () => proximitat.actualitzarParelles(io, jugadores));
   // 'disconnecting' (no 'disconnect'): el socket encara pot emetre a la sala.
   socket.on('disconnecting', sortirDeLaSala);
 
