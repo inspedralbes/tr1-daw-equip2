@@ -24,6 +24,9 @@ import {
 
 const ALCADA_VISIBLE = 600
 const RADI_PROXIMITAT = 130
+// Radi de les taules de ruleta: al servidor és 100 (shared/zonas.js). Una mica menys,
+// perquè la posició del servidor arriba amb retard i no et tregui de la taula abans d'hora
+const RADI_TAULA_RULETA = 90
 
 export class CasinoScene extends Phaser.Scene {
   constructor() {
@@ -75,6 +78,8 @@ export class CasinoScene extends Phaser.Scene {
       actualitzarRetol(retol, 0, props.capacitat)
       this.zones[obj.name] = {
         rectangle,
+        // la mida de la zona, una mica més petita: per no deixar-te'n sortir a mitja partida
+        limit: new Phaser.Geom.Rectangle(obj.x + 8, obj.y + 8, obj.width - 16, obj.height - 16),
         retol,
         nom: props.nomSala,
         capacitat: props.capacitat,
@@ -121,6 +126,7 @@ export class CasinoScene extends Phaser.Scene {
     this.maquines = []
     this.puntCaja = null
     this.zonaBarra = null
+    this.taulesRuleta = {}
     map.getObjectLayer('interactives')?.objects.forEach((obj) => {
       const tipus = this.obtenirPropietats(obj).tipus
       if (tipus === 'slot') {
@@ -130,6 +136,8 @@ export class CasinoScene extends Phaser.Scene {
       } else if (tipus === 'barra') {
         // davant del mostrador del bar: aquí es demanen les begudes
         this.zonaBarra = new Phaser.Geom.Rectangle(obj.x, obj.y, obj.width, obj.height)
+      } else if (tipus === 'roulette') {
+        this.taulesRuleta[obj.name] = new Phaser.Geom.Circle(obj.x, obj.y, RADI_TAULA_RULETA)
       }
     })
 
@@ -202,6 +210,13 @@ export class CasinoScene extends Phaser.Scene {
       }
     }
     this.rebreControls = (bloquejat) => this.bloquejarControls(bloquejat)
+    // Partida a mitges (useBloqueigPartida): d'on no pots sortir, o null
+    this.limitPartida = null
+    this.rebreLimit = (limit) => {
+      if (limit?.joc === 'blackjack') this.limitPartida = this.zones.blackjack?.limit ?? null
+      else if (limit?.joc === 'ruleta') this.limitPartida = this.taulesRuleta[limit.mesaId] ?? null
+      else this.limitPartida = null
+    }
 
     eventBus.on('perfil:local', this.rebrePerfil)
     eventBus.on('trucada:local', this.rebreEstatTrucada)
@@ -211,6 +226,7 @@ export class CasinoScene extends Phaser.Scene {
     eventBus.on('teclat:bloquejar', this.bloquejarTeclat)
     eventBus.on('controls:bloquear', this.rebreControls)
     eventBus.on('controls:bloquejar', this.rebreControls)
+    eventBus.on('partida:limit', this.rebreLimit)
 
     // Reproduïm els efectes de so que arriben des de Vue
     this.rebreSo = (so) => {
@@ -260,6 +276,7 @@ export class CasinoScene extends Phaser.Scene {
       eventBus.off('teclat:bloquejar', this.bloquejarTeclat)
       eventBus.off('controls:bloquear', this.rebreControls)
       eventBus.off('controls:bloquejar', this.rebreControls)
+      eventBus.off('partida:limit', this.rebreLimit)
       eventBus.off('so:reproduir', this.rebreSo)
       eventBus.off('bar:beguda', this.rebreBeguda)
     }
@@ -356,6 +373,36 @@ export class CasinoScene extends Phaser.Scene {
     }
   }
 
+  // Amb una partida a mitges, el pas que et trauria de la taula no es fa (per eixos: pots
+  // seguir caminant per la vora) i surt l'avís, com a molt un cop cada 2 segons
+  limitarMoviment(velocitat, time) {
+    const limit = this.limitPartida
+    if (!limit) return
+    const { x, y } = this.jugador
+    // si ja eres fora (p. ex. en tornar d'una reconnexió), no et tanquem a fora
+    if (!limit.contains(x, y)) return
+
+    const anticipacio = 0.06 // segons: on seràs d'aquí a uns quants frames
+    let aturat = false
+    if (velocitat.x !== 0 && !limit.contains(x + velocitat.x * anticipacio, y)) {
+      velocitat.x = 0
+      aturat = true
+    }
+    if (velocitat.y !== 0 && !limit.contains(x, y + velocitat.y * anticipacio)) {
+      velocitat.y = 0
+      aturat = true
+    }
+    if (!limit.contains(x + velocitat.x * anticipacio, y + velocitat.y * anticipacio)) {
+      velocitat.set(0, 0)
+      aturat = true
+    }
+
+    if (aturat && time - (this.ultimAvisLimit ?? -Infinity) > 2000) {
+      this.ultimAvisLimit = time
+      eventBus.emit('partida:no-pots-sortir')
+    }
+  }
+
   bloquejarControls(bloquejat) {
     this.input.keyboard.enabled = !bloquejat
     if (bloquejat && this.jugador) {
@@ -397,11 +444,15 @@ export class CasinoScene extends Phaser.Scene {
     if (this.cursors.down.isDown || this.teclesWASD.S.isDown) vy = 1
 
     const velocitat = new Phaser.Math.Vector2(vx, vy).normalize().scale(160)
+    this.limitarMoviment(velocitat, time)
     this.jugador.setVelocity(velocitat.x, velocitat.y)
     if (vx !== 0 || vy !== 0) {
       this.direccio = Math.abs(vx) > Math.abs(vy)
         ? (vx < 0 ? 'esquerra' : 'dreta')
         : (vy < 0 ? 'amunt' : 'avall')
+    }
+    // si la vora de la taula t'atura, et quedes quiet mirant cap on volies anar
+    if (velocitat.x !== 0 || velocitat.y !== 0) {
       this.jugador.anims.play(animacioCaminar(this.avatar, this.direccio), true)
     } else {
       this.jugador.anims.stop()

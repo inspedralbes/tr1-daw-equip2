@@ -13,6 +13,7 @@ import PanelVideo from '@/components/casino/PanelVideo.vue'
 import PanelChat from '@/components/casino/PanelChat.vue'
 import PanelBlackjack from '@/components/casino/PanelBlackjack.vue'
 import { useAvisosCasino } from '@/composables/useAvisosCasino'
+import { useBloqueigPartida } from '@/composables/useBloqueigPartida'
 import { useSesionStore } from '@/stores/sesion'
 import { useVisitaStore } from '@/stores/visita'
 import { useJugadoresStore } from '@/stores/jugadores'
@@ -27,6 +28,9 @@ const { local, remots, dins, confirmada, error, estatIce, sortir } = useVideoZon
 
 // Avisos de zona, llamada, mesa, casino y premios (JAN-11).
 useAvisosCasino({ confirmada })
+
+// No es pot marxar a mitja partida (blackjack o ruleta): ni de la taula ni del casino.
+const { enPartida, avisarNoPotsSortir } = useBloqueigPartida()
 
 // Panel de la ruleta (JAN-09): solo mientras estás sentado en la mesa de ruleta.
 const sesion = useSesionStore()
@@ -49,6 +53,10 @@ watch(
 // Avisa al servidor de que el jugador abandona el casino.
 async function sortirCasino() {
   errorSalida.value = ''
+  if (enPartida.value) {
+    avisarNoPotsSortir()
+    return
+  }
 
   try {
     const respuesta = await actualizarEstado('lobby')

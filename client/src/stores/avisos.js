@@ -4,11 +4,12 @@ import { defineStore } from 'pinia'
 // Store de avisos (JAN-11): las notificaciones pequeñas que aparecen y se van solas.
 // Cualquier parte de la app puede avisar: avisos.mostrar('Has entrat al Bar', { icono: '🍸' })
 // Cada aviso: { id, texto, tipo, icono, clave }
-//   tipo: 'info' | 'exit' | 'error' | 'premi' (cambia el color y cuánto dura)
+//   tipo: 'info' | 'exit' | 'error' | 'premi' | 'avis' (cambia el color y cuánto dura)
+//         'avis' = advertencia en ámbar (p. ej. «Has d'acabar la partida per poder sortir»)
 //   clave: opcional. Un aviso nuevo con la misma clave sustituye al anterior
 //          (p. ej. 'zona': si cruzas tres zonas seguidas, solo ves la última).
 
-const DURACION = { info: 4000, exit: 4000, premi: 6000, error: 7000 } // milisegundos
+const DURACION = { info: 4000, exit: 4000, premi: 6000, error: 7000, avis: 5000 } // milisegundos
 const MAXIMO = 4 // más avisos a la vez taparían la pantalla: se quita el más antiguo
 
 // Los temporizadores no son estado de la interfaz: fuera de Pinia, en un Map normal.

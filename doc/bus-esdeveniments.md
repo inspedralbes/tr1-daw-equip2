@@ -38,6 +38,8 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `zona:sortida` | Vue → Bus | Nom de la zona d'on surt el jugador |
 | `slot:obrir` | Phaser → Vue | Nom de l'escurabutxaques amb què vol interactuar el jugador |
 | `controls:bloquear` / `controls:bloquejar` | Vue → Phaser | `true` per bloquejar els controls del jugador i `false` per tornar-los a activar |
+| `partida:limit` | Vue → Phaser | D'on no pots sortir perquè tens una partida a mitges (`useBloqueigPartida.js`): `{ joc: 'blackjack' }` (una mà sense acabar: la zona del blackjack), `{ joc: 'ruleta', mesaId }` (apostes d'una ronda sense resoldre: 90 px al voltant de la taula) o `null`. Phaser no et deixa fer el pas que et trauria de la zona |
+| `partida:no-pots-sortir` | Phaser → Vue | Has intentat sortir amb la partida a mitges (com a molt un cop cada 2 s). Vue mostra l'avís en ambre «Has d'acabar … per poder sortir». El botó «Sortir» del casino fa el mateix |
 | `ruleta:resultatPersonal` | Vue → Phaser | Resultat personal de la ronda per mostrar l'efecte de victòria o derrota |
 | `so:reproduir` | Vue → Phaser | Nom del so que s'ha de reproduir, com ara `premi`, `perdua`, `empat`, `barallar`, `fitxes` o `aposta` (RIC-11) |
 
