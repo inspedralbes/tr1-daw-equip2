@@ -27,6 +27,9 @@ const EVENTOS = {
   RECLAMAR_RECARGA_CAJA: 'reclamarRecargaCaja',
   // Consulta de l'estat de la recàrrega (RIC-10).
   CONSULTAR_RECARGA_CAJA: 'consultarRecargaCaja',
+  // Barra del bar: consumicions simbòliques pagades amb fitxes.
+  DEMANAR_BEGUDA: 'demanarBeguda',
+  BEGUDA_SERVIDA: 'begudaServida',
 
   // Ruleta compartida por mesas (MIG-09).
   ENTRAR_MESA_RULETA: 'entrarMesaRuleta',

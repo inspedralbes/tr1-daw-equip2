@@ -994,6 +994,29 @@
                  "y":811.333333333333
                 },
                 {
+                 "height":272,
+                 "id":46,
+                 "name":"barra",
+                 "opacity":1,
+                 "properties":[
+                        {
+                         "name":"nomSala",
+                         "type":"string",
+                         "value":"Bar"
+                        },
+                        {
+                         "name":"tipus",
+                         "type":"string",
+                         "value":"barra"
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":144,
+                 "x":144,
+                 "y":528
+                },
+                {
                  "height":0,
                  "id":41,
                  "name":"roulette_01",
@@ -1133,7 +1156,7 @@
          "y":0
         }],
  "nextlayerid":9,
- "nextobjectid":46,
+ "nextobjectid":47,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

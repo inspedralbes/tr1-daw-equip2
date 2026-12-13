@@ -105,6 +105,36 @@ const avisos = useAvisosStore()
   border-left-color: var(--color-red);
 }
 
+/* Advertència: ambre i una sacsejada en sortir, perquè es vegi que alguna cosa no es pot fer */
+.avis--avis {
+  border-color: #f0a020;
+  color: #ffd48a;
+  font-weight: 700;
+  box-shadow: var(--shadow-card), 0 0 18px rgba(240, 160, 32, 0.35);
+  animation: sacsejada 420ms ease-out;
+}
+
+@keyframes sacsejada {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20%,
+  60% {
+    translate: -5px;
+  }
+  40%,
+  80% {
+    translate: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avis--avis {
+    animation: none;
+  }
+}
+
 .avis__icona {
   font-size: 1.25rem;
 }
