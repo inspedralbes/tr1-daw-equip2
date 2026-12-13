@@ -1,0 +1,12 @@
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:33971:3306"
+    volumes: !override
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+      - type: tmpfs
+        target: /var/lib/mysql
+    environment:
+      MYSQL_DATABASE: jor10
+      MYSQL_USER: proves
+      MYSQL_PASSWORD: localproves
