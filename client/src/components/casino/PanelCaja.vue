@@ -98,6 +98,7 @@ async function reclamar() {
   if (resposta.ok) {
     sesion.actualitzarSaldo(resposta.saldo)
     resultat.value = `Has rebut ${resposta.fichas} fitxes.`
+    eventBus.emit('so:reproduir', 'fitxes')
   } else {
     error.value = resposta.error
   }

@@ -37,6 +37,7 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `slot:obrir` | Phaser → Vue | Nom de l'escurabutxaques amb què vol interactuar el jugador |
 | `controls:bloquear` / `controls:bloquejar` | Vue → Phaser | `true` per bloquejar els controls del jugador i `false` per tornar-los a activar |
 | `ruleta:resultatPersonal` | Vue → Phaser | Resultat personal de la ronda per mostrar l'efecte de victòria o derrota |
+| `so:reproduir` | Vue → Phaser | Nom del so que s'ha de reproduir, com ara `premi`, `perdua`, `empat`, `barallar`, `fitxes` o `aposta` (RIC-11) |
 
 ## Aplicació al casino
 
@@ -47,6 +48,18 @@ Quan Phaser acaba de crear l'escena i el personatge, envia l'esdeveniment `prepa
 Phaser rep aquestes dades i actualitza el nom que apareix damunt del personatge amb `setText()`, el color de l'anell dels peus amb `setFillStyle()` i el personatge amb `setTexture()`.
 
 És important esperar que l'escena estigui preparada abans d'enviar les dades, ja que el personatge encara podria no estar creat.
+
+## Efectes de so (RIC-11)
+
+Els efectes de so es carreguen al `preload()` de `CasinoScene.js`.
+
+Quan des de Vue volem reproduir un so, enviem l'esdeveniment `so:reproduir` amb el nom del so. Phaser escolta aquest esdeveniment i reprodueix l'àudio corresponent.
+
+Els sons que es produeixen directament dins de Phaser, com els passos del personatge o el gir de la ruleta, es reprodueixen sense utilitzar el bus.
+
+També hem afegit un botó a `PhaserCanvas.vue` que permet silenciar i tornar a activar els efectes de so mitjançant `game.sound.mute`, sense modificar l'àudio de les videotrucades.
+
+Quan sortim del casino, eliminem el listener de `so:reproduir` amb `off()` per evitar que es quedi actiu.
 
 ## Eliminació dels listeners
 

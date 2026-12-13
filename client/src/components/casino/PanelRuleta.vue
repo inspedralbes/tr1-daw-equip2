@@ -78,7 +78,11 @@ async function enviar() {
   error.value = ''
   try {
     const resposta = await apostar({ ...seleccio.value, quantitat: quantitat.value })
-    if (!resposta.ok) error.value = resposta.error
+    if (!resposta.ok) {
+        error.value = resposta.error
+    } else {
+        eventBus.emit('so:reproduir', 'aposta')
+    }
   } finally {
     enviant.value = false
   }
