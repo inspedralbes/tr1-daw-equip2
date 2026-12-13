@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { eventBus } from '../services/eventBus.js'
 import { Multiplayer } from './Multiplayer.js'
 import { Ruleta } from './Ruleta.js'
+import { crearIndicadorTecla } from './indicadorTecla.js'
 import {
   carregarPersonatges,
   crearAnimacionsPersonatges,
@@ -216,13 +217,8 @@ export class CasinoScene extends Phaser.Scene {
     this.multijugador = new Multiplayer(this)
     this.ruleta = new Ruleta(this)
     this.ruleta.carregar(map)
-    this.textInteraccio = this.add.text(
-      0,
-      0,
-      'Prem E',
-      { fontSize: '13px', fontFamily: 'sans-serif', color: '#ffffff', backgroundColor: '#0f172a88' },
-    ).setOrigin(0.5)
-    this.textInteraccio.setVisible(false)
+    // «Prem E» a sobre de les màquines i de la caixa
+    this.indicadorE = crearIndicadorTecla(this)
 
     this.areaProximitat = this.add.circle(
       this.jugador.x,
@@ -273,7 +269,7 @@ export class CasinoScene extends Phaser.Scene {
   }
 
   comprovarProximitat() {
-    this.textInteraccio.setVisible(false)
+    this.indicadorE.amagar()
     for (const maquina of this.maquines) {
       const distancia = Phaser.Math.Distance.Between(
         this.jugador.x,
@@ -283,9 +279,7 @@ export class CasinoScene extends Phaser.Scene {
       )
       if (distancia > 48) continue
 
-      this.textInteraccio.setText('Prem E')
-      this.textInteraccio.setPosition(maquina.x, maquina.y - 30)
-      this.textInteraccio.setVisible(true)
+      this.indicadorE.mostrar('Jugar', maquina.x, maquina.y - 22)
       if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
         eventBus.emit('slot:obrir', maquina.nom)
       }
@@ -301,9 +295,7 @@ export class CasinoScene extends Phaser.Scene {
       this.puntCaja.y,
     )
     if (distanciaCaja <= 48) {
-      this.textInteraccio.setText('Prem E · Recàrrega')
-      this.textInteraccio.setPosition(this.puntCaja.x, this.puntCaja.y - 30)
-      this.textInteraccio.setVisible(true)
+      this.indicadorE.mostrar('Recàrrega', this.puntCaja.x, this.puntCaja.y - 28)
       if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
         eventBus.emit('caja:obrir')
       }
