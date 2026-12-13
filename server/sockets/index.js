@@ -16,6 +16,7 @@ const { configurarAutenticacio } = require('./autenticacio');
 // Ruleta: rondes compartides per taula (MIG-09).
 const { configurarRuleta } = require('./ruleta');
 const { configurarCaja } = require('./caja');
+const { configurarBar } = require('./bar');
 // Blackjack: cartes, crupier i fitxes al servidor.
 const {
     configurarBlackjack,
@@ -54,6 +55,7 @@ function configurarSockets(io) {
         configurarRuleta(io, socket);
         configurarBlackjack(io, socket);
         configurarCaja(socket);
+        configurarBar(io, socket);
     });
 }
 

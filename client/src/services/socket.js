@@ -56,6 +56,10 @@ function registrarEscuchas() {
   socket.on(EVENTOS.RESULTADO_RULETA, (resultado) => {
     eventBus.emit("ruleta:resultado", resultado)
   })
+  // Barra del bar: algú (o jo) s'ha pres una beguda. propia = l'he demanada jo
+  socket.on(EVENTOS.BEGUDA_SERVIDA, (beguda) => {
+    eventBus.emit('bar:beguda', { ...beguda, propia: beguda.id === socket.id })
+  })
 
   // Estado de la conexión (JAN-13): para explicar al jugador qué pasa si se corta.
   // 'connect' y 'disconnect' son del socket; 'reconnect_attempt' es del gestor (socket.io).

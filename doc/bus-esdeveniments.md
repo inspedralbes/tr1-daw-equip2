@@ -29,6 +29,8 @@ Per fer aquesta comunicació utilitzem `EventEmitter` de Phaser i tres mètodes:
 | `ruleta:resultado` | Vue → Vue | El que envia el servidor a `resultadoRuleta`: el número i els premis de la ronda. També el tradueix `services/ruleta.js` |
 | `ruleta:estat` | Vue → Phaser | Estat de la ronda i identificador de la taula. Phaser inicia l'animació quan la fase és `girant` i atura la ruleta al número que envia el servidor quan passa a `resultat`. Rep `null` quan el jugador surt de la taula (JAN-09 i RIC-09) |
 | `caja:obrir` | Phaser → Vue | En prémer E a prop de la caixa, Vue mostra el panell de recàrrega (MIG-11) |
+| `bar:obrir` | Phaser → Vue | En prémer E a la barra del bar, Vue mostra la carta de begudes (`PanelBar.vue`) |
+| `bar:beguda` | Vue → Phaser i Vue | `{ id, nombre, producte, icona, propia }` quan el servidor serveix una beguda (`begudaServida`). Phaser ensenya la icona a sobre del jugador i, si ets al bar i no és teva, surt un avís |
 | `jugador:corregir-posicio` | Client → Phaser | `{ x, y }` amb la posició vàlida del jugador |
 | `zona:actual` | Vue → Phaser | Zona actual del jugador per actualitzar el ressaltat del mapa |
 | `zones:ocupacio` | Vue → Phaser | Diccionari amb l'ocupació de cada zona per actualitzar els rètols |

@@ -18,6 +18,7 @@ import { useVisitaStore } from '@/stores/visita'
 import { useJugadoresStore } from '@/stores/jugadores'
 import PanelRuleta from '@/components/casino/PanelRuleta.vue'
 import PanelCaja from '@/components/casino/PanelCaja.vue'
+import PanelBar from '@/components/casino/PanelBar.vue'
 import ZonaAvisos from '@/components/ui/ZonaAvisos.vue'
 
 const router = useRouter()
@@ -161,6 +162,7 @@ onUnmounted(() => {
       <PhaserCanvas />
     </div>
     <PanelCaja />
+    <PanelBar />
 
     <!-- Esquerra: fitxes i botons, qui hi ha, els avisos i com es juga -->
     <div class="casino__esquerra">
@@ -195,7 +197,7 @@ onUnmounted(() => {
 
       <p class="casino__ajuda">
         <span><kbd>←↑↓→</kbd> o <kbd>WASD</kbd> moure't</span>
-        <span><kbd>E</kbd> usar l'escurabutxaques o la caixa</span>
+        <span><kbd>E</kbd> usar l'escurabutxaques, la caixa o la barra del bar</span>
         <span><kbd>Esc</kbd> o clic al joc: deixar el xat</span>
       </p>
     </div>

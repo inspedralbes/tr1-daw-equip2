@@ -12,6 +12,7 @@ import { useJugadoresStore } from '@/stores/jugadores'
 import { useSesionStore } from '@/stores/sesion'
 import { buscarZona } from '@/data/zonas'
 import { eventBus } from '@/services/eventBus'
+import { CARTA } from '@/services/bar'
 
 // A partir de cuántas fichas un premio es «gran» y se avisa a todo el casino.
 export const PREMIO_GRANDE = 500
@@ -105,9 +106,20 @@ export function useAvisosCasino({ confirmada }) {
   }
   eventBus.on('premi:gran', alGanarPremio)
 
+  // ── 6. Alguien se toma algo en la barra del bar ──
+  // Solo si estoy en el bar: a los del resto del casino no les importa.
+  // Lo mío ya lo dice el panel de la barra.
+  function alServirBebida({ nombre, producte, propia }) {
+    if (propia || miZona.value !== 'bar') return
+    const bebida = CARTA.find((b) => b.id === producte)
+    if (bebida) avisos.mostrar(`${nombre} s'ha pres ${bebida.text}`, { icono: bebida.icona })
+  }
+  eventBus.on('bar:beguda', alServirBebida)
+
   // Al salir del casino: dejar de escuchar el bus y quitar los avisos que queden.
   onUnmounted(() => {
     eventBus.off('premi:gran', alGanarPremio)
+    eventBus.off('bar:beguda', alServirBebida)
     avisos.vaciar()
   })
 }

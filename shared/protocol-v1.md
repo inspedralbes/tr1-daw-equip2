@@ -704,6 +704,23 @@ En cas d'error, l'ACK retorna `{ "ok": false, "error": "..." }`.
 **Client:** `PanelCaja.vue` consulta l'estat quan s'obre la caixa i després de reclamar la recàrrega. Mostra la disponibilitat o el temps restant en hores i minuts, i desactiva el botó quan la recàrrega no està disponible. Quan acaba el temps d'espera, torna a consultar el servidor. El temporitzador s'atura quan es tanca el panell.
 
 
+### 3.15. Barra del bar: demanarBeguda i begudaServida
+
+**Direcció:** Client → Servidor (amb resposta ACK) i Servidor → tots els clients.
+
+| Esdeveniment | Payload | Resposta correcta |
+|---|---|---|
+| `demanarBeguda` | `{ "producte": "cervesa" }` | `{ "ok": true, "producte": "cervesa", "saldo": 995 }` |
+| `begudaServida` | `{ "id": "<socket>", "nombre": "Anna", "producte": "cervesa", "icona": "🍺" }` | (l'envia el servidor a tothom) |
+
+Les consumicions són simbòliques: es paguen amb fitxes i no donen cap avantatge al joc. La carta i els preus són al servidor (`server/sockets/bar.js`): `refresc` 3, `cervesa` 5, `coctel` 15 i `xampany` 50 fitxes. El client en té una còpia a `client/src/services/bar.js` només per pintar-la.
+
+El servidor identifica el compte amb `socket.data.usuari.id` i comprova la posició guardada al servidor: el jugador ha de ser al casino i dins del rectangle `barra` de la capa `interactives` del mapa (davant del mostrador del bar), amb 16 píxels de marge. El payload només admet `producte`. El cobrament fa servir `usuaris.ajustarSaldo` (atòmic) i entre dues begudes del mateix jugador han de passar 2 segons.
+
+Errors: `Aquesta beguda no és a la carta.`, `No s’ha pogut identificar el teu compte.`, `Has d’estar dins del casino.`, `Has d’estar a la barra del bar.`, `El cambrer encara t’està servint l’anterior.` i `No tens prou fitxes.`
+
+**Client:** Phaser mostra l'indicador de la tecla E amb «Demanar» a sobre del jugador quan és a la barra i, en prémer-la, Vue obre `PanelBar.vue`. Quan arriba `begudaServida`, la icona de la beguda surt a sobre de qui l'ha demanada i els altres jugadors del bar reben un avís («L'Anna s'ha pres una cervesa»).
+
 ## 4. Flux de connexió i registre
 
 1. El client inicia sessió per HTTP (`/api/auth/login` o `/api/auth/registre`) i rep un token.

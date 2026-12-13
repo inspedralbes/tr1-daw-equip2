@@ -120,12 +120,16 @@ export class CasinoScene extends Phaser.Scene {
 
     this.maquines = []
     this.puntCaja = null
+    this.zonaBarra = null
     map.getObjectLayer('interactives')?.objects.forEach((obj) => {
       const tipus = this.obtenirPropietats(obj).tipus
       if (tipus === 'slot') {
         this.maquines.push({ nom: obj.name, x: obj.x, y: obj.y })
       } else if (tipus === 'caixa' && obj.name === 'caixa') {
         this.puntCaja = { x: obj.x, y: obj.y }
+      } else if (tipus === 'barra') {
+        // davant del mostrador del bar: aquí es demanen les begudes
+        this.zonaBarra = new Phaser.Geom.Rectangle(obj.x, obj.y, obj.width, obj.height)
       }
     })
 
@@ -214,6 +218,10 @@ export class CasinoScene extends Phaser.Scene {
     }
     eventBus.on('so:reproduir', this.rebreSo)
 
+    // Una beguda de la barra: la icona surt a sobre de qui l'ha demanada
+    this.rebreBeguda = (beguda) => this.mostrarBeguda(beguda)
+    eventBus.on('bar:beguda', this.rebreBeguda)
+
     this.multijugador = new Multiplayer(this)
     this.ruleta = new Ruleta(this)
     this.ruleta.carregar(map)
@@ -253,6 +261,7 @@ export class CasinoScene extends Phaser.Scene {
       eventBus.off('controls:bloquear', this.rebreControls)
       eventBus.off('controls:bloquejar', this.rebreControls)
       eventBus.off('so:reproduir', this.rebreSo)
+      eventBus.off('bar:beguda', this.rebreBeguda)
     }
     this.events.once('shutdown', netejar)
     this.events.once('destroy', netejar)
@@ -286,6 +295,16 @@ export class CasinoScene extends Phaser.Scene {
       return
     }
 
+    // A la barra, l'indicador va a sobre del jugador: el mostrador és a la vora del mapa
+    // i el tapa el panell de l'esquerra
+    if (this.zonaBarra?.contains(this.jugador.x, this.jugador.y)) {
+      this.indicadorE.mostrar('Demanar', this.jugador.x, this.jugador.y + ICONES_Y - 10)
+      if (Phaser.Input.Keyboard.JustDown(this.teclaE)) {
+        eventBus.emit('bar:obrir')
+      }
+      return
+    }
+
     if (!this.puntCaja) return
 
     const distanciaCaja = Phaser.Math.Distance.Between(
@@ -300,6 +319,26 @@ export class CasinoScene extends Phaser.Scene {
         eventBus.emit('caja:obrir')
       }
     }
+  }
+
+  // La icona de la beguda apareix a sobre del cap, puja i s'esvaeix
+  mostrarBeguda({ id, icona, propia }) {
+    const qui = propia ? this.jugador : this.multijugador.remots.get(id)?.grup
+    if (!qui) return
+
+    const bombolla = this.add.text(qui.x, qui.y + ICONES_Y - 16, icona, {
+      fontSize: '22px',
+      resolution: 2,
+    }).setOrigin(0.5).setDepth(31).setScale(0.3)
+
+    this.tweens.chain({
+      targets: bombolla,
+      tweens: [
+        { scale: 1, duration: 250, ease: 'Back.easeOut' },
+        { y: bombolla.y - 28, alpha: 0, delay: 1600, duration: 1200, ease: 'Sine.easeIn' },
+      ],
+      onComplete: () => bombolla.destroy(),
+    })
   }
 
   actualitzarZona(nomZona) {
