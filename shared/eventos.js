@@ -23,6 +23,13 @@ const EVENTOS = {
 
   // Tragaperras (MIG-08 al servidor, RIC-07 al cliente).
   TIRAR_ESCURABUTXAQUES: 'tirarEscurabutxaques',
+  // Recàrrega diària de fitxes a la caixa (MIG-11).
+  RECLAMAR_RECARGA_CAJA: 'reclamarRecargaCaja',
+  // Consulta de l'estat de la recàrrega (RIC-10).
+  CONSULTAR_RECARGA_CAJA: 'consultarRecargaCaja',
+  // Barra del bar: consumicions simbòliques pagades amb fitxes.
+  DEMANAR_BEGUDA: 'demanarBeguda',
+  BEGUDA_SERVIDA: 'begudaServida',
 
   // Ruleta compartida por mesas (MIG-09).
   ENTRAR_MESA_RULETA: 'entrarMesaRuleta',

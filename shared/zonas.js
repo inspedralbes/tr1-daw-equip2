@@ -69,6 +69,53 @@ if (MESAS_RULETA.length === 0) {
   throw new Error('No se han encontrado mesas de ruleta en el mapa.');
 }
 
+const objetoCaja = capaInteractius.objects.find(objeto => {
+  const propiedades = obtenerPropiedades(objeto);
+  return objeto.name === 'caixa' && propiedades.tipus === 'caixa';
+});
+
+if (!objetoCaja) {
+  throw new Error('No se ha encontrado el punto de la caja en el mapa.');
+}
+
+const PUNTO_CAJA = { x: objetoCaja.x, y: objetoCaja.y };
+const RADIO_CAJA = 48;
+
+function estaCercaCaja(x, y) {
+  return Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    Math.hypot(x - PUNTO_CAJA.x, y - PUNTO_CAJA.y) <= RADIO_CAJA;
+}
+
+// La barra del bar: el rectángulo de delante del mostrador donde se pide (objeto «barra»).
+const objetoBarra = capaInteractius.objects.find(objeto => {
+  const propiedades = obtenerPropiedades(objeto);
+  return objeto.name === 'barra' && propiedades.tipus === 'barra';
+});
+
+if (!objetoBarra) {
+  throw new Error('No se ha encontrado la barra del bar en el mapa.');
+}
+
+const ZONA_BARRA = {
+  x: objetoBarra.x,
+  y: objetoBarra.y,
+  ancho: objetoBarra.width,
+  alto: objetoBarra.height
+};
+
+// Un poco de margen: la posición del servidor llega con algo de retraso.
+const MARGEN_BARRA = 16;
+
+function estaCercaBarra(x, y) {
+  return Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    x >= ZONA_BARRA.x - MARGEN_BARRA &&
+    x <= ZONA_BARRA.x + ZONA_BARRA.ancho + MARGEN_BARRA &&
+    y >= ZONA_BARRA.y - MARGEN_BARRA &&
+    y <= ZONA_BARRA.y + ZONA_BARRA.alto + MARGEN_BARRA;
+}
+
 // Devuelve la mesa más cercana si el jugador está dentro de su radio.
 function obtenerMesaRuleta(x, y) {
   let mesaCercana = null;
@@ -145,6 +192,11 @@ module.exports = {
   SPAWN,
   SPAWN_PASILLO,
   MESAS_RULETA,
+  PUNTO_CAJA,
+  RADIO_CAJA,
+  estaCercaCaja,
+  ZONA_BARRA,
+  estaCercaBarra,
   obtenerZona,
   obtenerMesaRuleta,
   posicionValida

@@ -112,6 +112,7 @@ function rebreEstat(dades) {
   const apostes = dades.apuestas ?? []
 
   ruleta.establecer({
+    mesaId: dades.mesaId,
     ronda: dades.partidaId,
     fase,
     fiFase: fase === 'apostes' ? dades.cierre : null,

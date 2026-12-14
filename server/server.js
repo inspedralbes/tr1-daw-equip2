@@ -6,10 +6,17 @@ const { Server } = require('socket.io');
 
 // Importamos nuestros módulos.
 const { corsMiddleware, configuracionCors } = require('./config/cors');
+const {
+    aplicarCapcaleresSeguretat,
+    aplicarCapcaleresSocketIO
+} = require('./config/securityHeaders');
 const healthRouter = require('./routes/health');
 
 // Registre, inici de sessió i usuari actual (MIG-07).
 const authRouter = require('./routes/auth');
+
+// Estadístiques i rànquing (JOR-08).
+const estadistiquesRouter = require('./routes/estadistiques');
 
 // Fotos de perfil (JOR-06).
 const perfilRouter = require('./routes/perfil');
@@ -21,6 +28,10 @@ const configurarSockets = require('./sockets');
 
 // Creamos la aplicación de Express.
 const app = express();
+app.disable('x-powered-by');
+
+// Cabeceras básicas para HTTP y para el transporte de Socket.IO.
+app.use(aplicarCapcaleresSeguretat);
 
 // Aplicamos la configuración CORS a Express.
 app.use(corsMiddleware);
@@ -33,6 +44,7 @@ app.use('/api', healthRouter);
 app.use('/api', authRouter);
 app.use('/api', perfilRouter);
 app.use('/api', turnRouter);
+app.use('/api', estadistiquesRouter);
 
 // Servir les fotos de perfil dels usuaris (JOR-06).
 app.use('/uploads', express.static(
@@ -66,6 +78,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
     cors: configuracionCors
 });
+io.engine.on('headers', aplicarCapcaleresSocketIO);
 
 // Obtenemos el puerto desde las variables de entorno.
 const PORT = process.env.PORT || 3000;

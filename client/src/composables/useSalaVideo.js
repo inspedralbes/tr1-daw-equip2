@@ -18,8 +18,8 @@ const ICE_PER_DEFECTE = [{ urls: 'stun:stun.l.google.com:19302' }]
 
 const MISSATGES_ERROR = {
   SALA_PLENA: 'La sala és plena (màxim 6 persones).',
-  DADES_INVALIDES: 'El nom o la sala no són vàlids.',
-  ZONA_INVALIDA: 'No ets a la zona de la taula.',
+  DADES_INVALIDES: 'Les dades de la trucada no són vàlides.',
+  ZONA_INVALIDA: 'No pots entrar en aquesta sala des de la teva zona.',
 }
 
 const ESTATS = {
@@ -44,6 +44,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   // Estat intern que Vue no ha de vigilar: id -> { pc, candidatsPendents, remotaFeta, temporitzador }
   const connexions = new Map()
   let streamLocal = null
+  let salaActual = null
   let intentTrucada = 0
   let servidorsIce = iceServers
 
@@ -174,6 +175,8 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
 
     clearInterval(connexio.temporitzador)
     connexio.pc.onconnectionstatechange = null
+    connexio.pc.onicecandidate = null
+    connexio.pc.ontrack = null
     connexio.pc.close()
     connexions.delete(id)
 
@@ -195,15 +198,22 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   // ---------- Senyalització (esdeveniments del servidor) ----------
 
   // Som el nouvingut: truquem a tots els qui ja hi eren.
-  async function alRebrePeers({ peers }) {
+  async function alRebrePeers({ sala, peers }) {
+    if (sala !== salaActual) return
     confirmada.value = true
+    // Una oferta pot acabar després de penjar o canviar de sala.
+    const intent = intentTrucada
     for (const { id, nom } of peers) {
+      if (intent !== intentTrucada) return
       try {
         const { pc } = crearConnexio(id, nom, true)
         const oferta = await pc.createOffer()
+        if (connexions.get(id)?.pc !== pc) continue
         await pc.setLocalDescription(oferta)
+        if (connexions.get(id)?.pc !== pc) continue
         socket.emit('webrtc:offer', { to: id, sdp: { type: oferta.type, sdp: oferta.sdp } })
       } catch (e) {
+        if (intent !== intentTrucada) return
         tancarConnexio(id)
         error.value = `No s'ha pogut trucar a ${nom}: ${e.message}`
       }
@@ -212,6 +222,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
 
   // Algú nou ens truca: responem.
   async function alRebreOferta({ from, nom, sdp }) {
+    const intent = intentTrucada
     try {
       tancarConnexio(from) // per si en quedés una de vella amb el mateix id
       const connexio = crearConnexio(from, nom, false)
@@ -219,8 +230,10 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
       await aplicarCandidatsPendents(connexio)
       const resposta = await connexio.pc.createAnswer()
       await connexio.pc.setLocalDescription(resposta)
+      if (connexions.get(from) !== connexio) return
       socket.emit('webrtc:answer', { to: from, sdp: { type: resposta.type, sdp: resposta.sdp } })
     } catch (e) {
+      if (intent !== intentTrucada) return
       tancarConnexio(from)
       error.value = `No s'ha pogut respondre a ${nom}: ${e.message}`
     }
@@ -233,6 +246,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
       await connexio.pc.setRemoteDescription(sdp)
       await aplicarCandidatsPendents(connexio)
     } catch (e) {
+      if (connexions.get(from) !== connexio) return
       error.value = `Resposta no vàlida: ${e.message}`
     }
   }
@@ -255,7 +269,8 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
     tancarConnexio(id)
   }
 
-  function alError({ codi }) {
+  function alError({ codi, sala }) {
+    if (sala && sala !== salaActual) return
     error.value = MISSATGES_ERROR[codi] ?? codi
     sortir()
   }
@@ -305,6 +320,7 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   async function unirse(sala, nom) {
     if (dins.value) return
 
+    salaActual = sala
     dins.value = true
     error.value = ''
 
@@ -330,7 +346,8 @@ export function useSalaVideo(socket, { iceServers = ICE_PER_DEFECTE, carregarIce
   function sortir() {
     intentTrucada++
 
-    if (dins.value) socket.emit('webrtc:leave')
+    if (dins.value && socket.connected) socket.emit('webrtc:leave', { sala: salaActual })
+    salaActual = null
     for (const [esdeveniment, funcio] of Object.entries(escoltes)) socket.off(esdeveniment, funcio)
     for (const id of connexions.keys()) tancarConnexio(id)
     aturarMitjans()

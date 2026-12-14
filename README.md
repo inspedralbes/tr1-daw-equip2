@@ -179,11 +179,14 @@ Si una versió necessita una variable nova al `.env`, s'ha de posar al servidor 
 | [doc/protocol-webrtc.md](doc/protocol-webrtc.md) | La senyalització de la videotrucada |
 | [doc/bus-esdeveniments.md](doc/bus-esdeveniments.md) | Com es comuniquen Vue i Phaser |
 | [client/public/assets/sprites/personatges/CREDITS.md](client/public/assets/sprites/personatges/CREDITS.md) | Crèdits i llicències dels personatges (art LPC) |
+| [client/public/assets/tilesets/CREDITS.md](client/public/assets/tilesets/README.md) | Crèdits del mapa i del tileset del casino |
+| [client/public/assets/sounds/CREDITS.md](client/public/assets/sounds/README.md) | Crèdits i llicències dels efectes de so |
 | [doc/model-er.md](doc/model-er.md) | El model de la base de dades |
 | [doc/desplegament.md](doc/desplegament.md) | El servidor, l'HTTPS, el tallafocs, el TURN i com es desplega |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Com treballem: branques (GitFlow), commits, pull requests i revisors |
 | [doc/pla-execucio.md](doc/pla-execucio.md) | Pla d'execució: hores, qui fa què, calendari, kick-off, riscos, Definition of Done i rúbrica |
 | [doc/backlog.md](doc/backlog.md) | Product Backlog prioritzat per sprint |
+| [doc/ux.md](doc/ux.md) | Disseny del mapa i distribució de les zones |
 
 ## Entregables del kick-off
 
@@ -195,5 +198,5 @@ Si una versió necessita una variable nova al `.env`, s'ha de posar al servidor 
 | Senyalització WebRTC | [doc/protocol-webrtc.md](doc/protocol-webrtc.md) | Jordi |
 | Integració Vue ↔ Phaser | [doc/bus-esdeveniments.md](doc/bus-esdeveniments.md) | Ricardo |
 | Product Backlog prioritzat | [doc/backlog.md](doc/backlog.md) i Taiga | Hugo |
-| Esbós del mapa i de les zones | `doc/ux.md` (pendent) | Ricardo |
-| Flux d'usuari i esbossos de les pantalles | `doc/ux.md` (pendent) | Jose Andres |
+| Esbós del mapa i de les zones | [doc/ux.md](doc/ux.md) | Ricardo |
+| Flux d'usuari i esbossos de les pantalles | [doc/ux.md](doc/ux.md) | Jose Andres i Ricardo |

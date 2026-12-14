@@ -16,13 +16,17 @@ const MENSAJES = {
     icono: '🔌',
     texto: "S'ha perdut la connexió amb el servidor. Reconnectant…",
   },
+  recuperando: {
+    icono: '🔄',
+    texto: 'Connexió recuperada. Estem restaurant la teva partida…',
+  },
   caida: {
     icono: '⛔',
     texto: 'El servidor no respon. Ho continuem intentant, però potser trigarà.',
   },
   recuperada: {
     icono: '🔄',
-    texto: 'Tornes a tenir connexió, però el servidor ha perdut la partida. Torna a entrar.',
+    texto: 'El període de reconexió ha expirat. Torna a entrar al casino.',
   },
 }
 

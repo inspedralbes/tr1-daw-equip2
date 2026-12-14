@@ -43,8 +43,8 @@ async function entrar() {
 
   enviando.value = true
   try {
-    await sesion.entrar({ avatar: avatar.value, color: color.value })
-    router.push({ name: 'lobby' })
+    const recuperado = await sesion.entrar({ avatar: avatar.value, color: color.value })
+    router.push({ name: recuperado ? 'casino' : 'lobby' })
   } catch {
     // El mensaje ya está en sesion.error y se muestra en el formulario.
   } finally {
